@@ -9,7 +9,7 @@ use iced::futures::channel::mpsc;
 use iced::keyboard::{self, Key as KeyPress, Modifiers};
 use iced::theme::Mode;
 use iced::widget::pane_grid::{self, PaneGrid};
-use iced::widget::{Space, button, column, container, row, scrollable, text};
+use iced::widget::{Space, button, column, container, row, scrollable, svg, text, tooltip};
 use iced::{Center, Element, Fill, Subscription, Task};
 
 use crate::code_view::document::Position;
@@ -292,9 +292,30 @@ impl App {
         let item = |key: Key, message: Option<Message>| {
             button(text(i18n::t(key)).size(13)).padding([0, 10]).on_press_maybe(message).style(theme::link(p))
         };
+        // The two thin icons of the project, in the colour of the text; the name shows on hover.
+        let icon = |bytes: &'static [u8], key: Key, message: Message| -> Element<'_, Message> {
+            let glyph = svg(svg::Handle::from_memory(bytes))
+                .width(16)
+                .height(16)
+                .style(move |_, _| svg::Style { color: Some(p.fg) });
+            tooltip(
+                button(glyph).padding([0, 10]).on_press(message).style(theme::link(p)),
+                container(text(i18n::t(key)).size(12)).padding([2, 6]).style(theme::bar(p)),
+                tooltip::Position::Bottom,
+            )
+            .into()
+        };
         let bar = row![
-            item(Key::Open, Some(Message::Open)),
-            item(Key::Save, Some(Message::Save)),
+            icon(
+                include_bytes!("../data/icons/hicolor/scalable/actions/myne-open-symbolic.svg"),
+                Key::Open,
+                Message::Open
+            ),
+            icon(
+                include_bytes!("../data/icons/hicolor/scalable/actions/myne-save-symbolic.svg"),
+                Key::Save,
+                Message::Save
+            ),
             item(Key::SaveAs, Some(Message::SaveAs)),
             theme::separator(p),
             item(Key::Compile, self.compiler_found.then_some(Message::Compile)),
