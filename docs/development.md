@@ -90,3 +90,18 @@ touching compilation or the viewer:
 4. Scroll to a later page, fix the error and save: the page and position stay.
 5. Start Myne with a `PATH` that has no `pdfmom`: it starts and explains what
    is missing.
+
+## PDF preview (pdfium)
+
+The preview draws pages with [pdfium](https://pdfium.googlesource.com/pdfium/). Myne looks for
+`libpdfium.so` (`pdfium.dll`, `libpdfium.dylib`) in the folder of the executable first and in the
+system after. For development, take a build from
+[pdfium-binaries](https://github.com/bblanchon/pdfium-binaries/releases) and copy the library next
+to the binary:
+
+```sh
+curl -L https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-linux-x64.tgz | tar xz lib/libpdfium.so
+cp lib/libpdfium.so target/debug/
+```
+
+Without it the preview shows the error and the rest of the program works.

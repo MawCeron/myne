@@ -1,0 +1,312 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The PDF preview: pages stacked in a scrollable, each drawn by pdfium only while it is near the
+//! view. Memory follows the window and not the document: at most `KEEP` rendered pages are held,
+//! the ones closest to what is on screen.
+
+use std::collections::HashSet;
+use std::ops::Range;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use iced::widget::image::Handle;
+use iced::widget::{column, container, image, scrollable, text};
+use iced::{Color, Element, Fill, Task};
+
+use crate::blocking;
+use crate::pdf;
+use crate::theme::Palette;
+
+/// Space between pages and around them, in pixels.
+const GAP: f32 = 12.0;
+/// Pages drawn at the same time: each holds a few copies of a bitmap while it is drawn.
+const IN_FLIGHT: usize = 2;
+/// Rendered pages kept; the rest is dropped, farthest from the view first.
+const KEEP: usize = 8;
+const ZOOM_MIN: f32 = 0.25;
+const ZOOM_MAX: f32 = 4.0;
+/// How long the zoom must rest before the pages are drawn again at the new size.
+const SETTLE: Duration = Duration::from_millis(150);
+
+pub struct Preview {
+    path: Option<PathBuf>,
+    /// Width and height of every page, in points.
+    sizes: Vec<(f32, f32)>,
+    zoom: f32,
+    /// The zoom the pages are drawn at. While `zoom` changes, the old images are stretched.
+    drawn_zoom: f32,
+    pages: Vec<Rendered>,
+    /// Pages being drawn now.
+    pending: HashSet<usize>,
+    /// Changes with the document and with `drawn_zoom`; results of an older one are dropped.
+    generation: u64,
+    zoom_tick: u64,
+    /// Scroll offset and height of the view.
+    view: (f32, f32),
+    error: Option<String>,
+}
+
+struct Rendered {
+    page: usize,
+    generation: u64,
+    handle: Handle,
+}
+
+#[derive(Debug, Clone)]
+pub enum Message {
+    Sizes(u64, Result<Vec<(f32, f32)>, String>),
+    Drawn { generation: u64, page: usize, result: Result<(u32, u32, Vec<u8>), String> },
+    Scrolled { y: f32, height: f32 },
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
+    ZoomSettled(u64),
+}
+
+impl Preview {
+    pub fn new() -> Self {
+        Self {
+            path: None,
+            sizes: Vec::new(),
+            zoom: 1.0,
+            drawn_zoom: 1.0,
+            pages: Vec::new(),
+            pending: HashSet::new(),
+            generation: 0,
+            zoom_tick: 0,
+            view: (0.0, 800.0),
+            error: None,
+        }
+    }
+
+    pub fn zoom_percent(&self) -> u32 {
+        (self.zoom * 100.0).round() as u32
+    }
+
+    /// Shows the PDF at `path`, or shows it again after it changed on disk. The images on screen
+    /// stay until the new ones are drawn.
+    pub fn load(&mut self, path: PathBuf) -> Task<Message> {
+        self.generation += 1;
+        self.pending.clear();
+        self.error = None;
+        self.path = Some(path.clone());
+        let generation = self.generation;
+        Task::perform(blocking::run(move || pdf::page_sizes(&path)), move |r| Message::Sizes(generation, r))
+    }
+
+    pub fn update(&mut self, message: Message) -> Task<Message> {
+        match message {
+            Message::Sizes(generation, _) if generation != self.generation => Task::none(),
+            Message::Sizes(_, Ok(sizes)) => {
+                self.sizes = sizes;
+                let count = self.sizes.len();
+                self.pages.retain(|r| r.page < count);
+                self.request()
+            }
+            Message::Sizes(_, Err(error)) => {
+                self.error = Some(error);
+                self.sizes.clear();
+                self.pages.clear();
+                Task::none()
+            }
+            Message::Drawn { generation, .. } if generation != self.generation => Task::none(),
+            Message::Drawn { generation, page, result } => {
+                self.pending.remove(&page);
+                match result {
+                    // the view moved on while it was drawn: not worth keeping
+                    Ok(_) if !self.near_view().contains(&page) => {}
+                    Ok((w, h, rgba)) => {
+                        self.pages.retain(|r| r.page != page);
+                        self.pages.push(Rendered { page, generation, handle: Handle::from_rgba(w, h, rgba) });
+                        self.evict();
+                    }
+                    Err(error) => self.error = Some(error),
+                }
+                self.request()
+            }
+            Message::Scrolled { y, height } => {
+                self.view = (y, height);
+                self.request()
+            }
+            Message::ZoomIn => self.set_zoom(self.zoom * 1.25),
+            Message::ZoomOut => self.set_zoom(self.zoom / 1.25),
+            Message::ZoomReset => self.set_zoom(1.0),
+            Message::ZoomSettled(tick) if tick == self.zoom_tick && self.zoom != self.drawn_zoom => {
+                self.drawn_zoom = self.zoom;
+                self.generation += 1;
+                self.pending.clear();
+                self.request()
+            }
+            Message::ZoomSettled(_) => Task::none(),
+        }
+    }
+
+    pub fn view(&self, p: &Palette) -> Element<'_, Message> {
+        let p = *p;
+        if let Some(error) = &self.error {
+            return container(text(error.as_str()).size(13).color(p.dim)).padding(GAP).width(Fill).height(Fill).into();
+        }
+        if self.sizes.is_empty() {
+            return container(text("")).width(Fill).height(Fill).into();
+        }
+        let mut pages = column![].spacing(GAP).padding(GAP);
+        for (i, &(w, h)) in self.sizes.iter().enumerate() {
+            let (w, h) = (w * pdf::PX_PER_POINT * self.zoom, h * pdf::PX_PER_POINT * self.zoom);
+            let paper = container(match self.pages.iter().find(|r| r.page == i) {
+                Some(r) => Element::from(image(r.handle.clone()).width(w).height(h)),
+                None => Element::from(text("")),
+            })
+            .width(w)
+            .height(h)
+            .style(|_| container::Style { background: Some(Color::WHITE.into()), ..Default::default() });
+            pages = pages.push(paper);
+        }
+        container(
+            scrollable(pages)
+                .direction(scrollable::Direction::Both {
+                    vertical: scrollable::Scrollbar::new(),
+                    horizontal: scrollable::Scrollbar::new(),
+                })
+                .on_scroll(|v| Message::Scrolled { y: v.absolute_offset().y, height: v.bounds().height })
+                .width(Fill)
+                .height(Fill),
+        )
+        .style(move |_| container::Style { background: Some(p.surface.into()), ..Default::default() })
+        .into()
+    }
+
+    fn set_zoom(&mut self, zoom: f32) -> Task<Message> {
+        self.zoom = zoom.clamp(ZOOM_MIN, ZOOM_MAX);
+        self.zoom_tick += 1;
+        let tick = self.zoom_tick;
+        Task::perform(blocking::run(|| std::thread::sleep(SETTLE)), move |()| Message::ZoomSettled(tick))
+    }
+
+    fn heights(&self) -> Vec<f32> {
+        self.sizes.iter().map(|&(_, h)| h * pdf::PX_PER_POINT * self.zoom).collect()
+    }
+
+    fn near_view(&self) -> Range<usize> {
+        let heights = self.heights();
+        visible(&page_tops(&heights), &heights, self.view.0, self.view.1)
+    }
+
+    /// Draws the pages near the view that are not drawn yet at the current generation.
+    fn request(&mut self) -> Task<Message> {
+        let Some(path) = self.path.clone() else { return Task::none() };
+        let mut tasks = Vec::new();
+        // the pages closest to the middle of the view first
+        let middle = self.view.0 + self.view.1 / 2.0;
+        let heights = self.heights();
+        let tops = page_tops(&heights);
+        let mut wanted: Vec<usize> = self.near_view().collect();
+        wanted.sort_by(|&a, &b| {
+            let away = |i: usize| (tops[i] + heights[i] / 2.0 - middle).abs();
+            away(a).total_cmp(&away(b))
+        });
+        for page in wanted {
+            if self.pending.len() >= IN_FLIGHT {
+                break;
+            }
+            let current = self.pages.iter().any(|r| r.page == page && r.generation == self.generation);
+            if current || !self.pending.insert(page) {
+                continue;
+            }
+            let (generation, path) = (self.generation, path.clone());
+            let width = (self.sizes[page].0 * pdf::PX_PER_POINT * self.drawn_zoom).round().max(1.0) as u32;
+            tasks.push(Task::perform(blocking::run(move || pdf::render(&path, page, width)), move |result| {
+                Message::Drawn { generation, page, result }
+            }));
+        }
+        Task::batch(tasks)
+    }
+
+    fn evict(&mut self) {
+        let near = self.near_view();
+        while self.pages.len() > KEEP {
+            let numbers: Vec<usize> = self.pages.iter().map(|r| r.page).collect();
+            match farthest(&numbers, &near) {
+                Some(i) => self.pages.swap_remove(i),
+                None => break,
+            };
+        }
+    }
+}
+
+/// Where each page starts, from the top of the scrolled area.
+fn page_tops(heights: &[f32]) -> Vec<f32> {
+    let mut top = GAP;
+    heights
+        .iter()
+        .map(|h| {
+            let at = top;
+            top += h + GAP;
+            at
+        })
+        .collect()
+}
+
+/// The pages that show in a view `height` tall scrolled `y`, plus one more on each side so the next
+/// one is ready before it is reached.
+fn visible(tops: &[f32], heights: &[f32], y: f32, height: f32) -> Range<usize> {
+    let shown = |i: usize| tops[i] + heights[i] > y && tops[i] < y + height;
+    let Some(first) = (0..tops.len()).find(|&i| shown(i)) else {
+        return 0..0;
+    };
+    let last = (first..tops.len()).take_while(|&i| shown(i)).last().unwrap_or(first);
+    first.saturating_sub(1)..(last + 2).min(tops.len())
+}
+
+/// The index in `pages` of the page farthest from the `near` range.
+fn farthest(pages: &[usize], near: &Range<usize>) -> Option<usize> {
+    let distance = |p: usize| p.saturating_sub(near.end.saturating_sub(1)).max(near.start.saturating_sub(p));
+    (0..pages.len()).max_by_key(|&i| distance(pages[i]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tops_stack_with_gaps() {
+        assert_eq!(page_tops(&[100.0, 50.0, 10.0]), vec![GAP, 2.0 * GAP + 100.0, 3.0 * GAP + 150.0]);
+    }
+
+    #[test]
+    fn the_view_shows_its_pages_and_a_neighbour_each_side() {
+        let heights = vec![100.0; 10];
+        let tops = page_tops(&heights);
+        // pages are 112 apart; a view of 150 at y = 400 shows pages 3 and 4 (tops 348 and 460)
+        assert_eq!(visible(&tops, &heights, 400.0, 150.0), 2..6);
+        assert_eq!(visible(&tops, &heights, 0.0, 50.0), 0..2);
+        assert_eq!(visible(&tops, &heights, 5000.0, 50.0), 0..0);
+        assert_eq!(visible(&[], &[], 0.0, 50.0), 0..0);
+    }
+
+    #[test]
+    fn the_last_pages_are_not_asked_past_the_end() {
+        let heights = vec![100.0; 3];
+        let tops = page_tops(&heights);
+        assert_eq!(visible(&tops, &heights, 300.0, 100.0), 1..3);
+    }
+
+    #[test]
+    fn the_page_farthest_from_the_view_goes_first() {
+        let near = 5..8;
+        assert_eq!(farthest(&[5, 7, 1, 6, 10], &near), Some(2));
+        assert_eq!(farthest(&[5, 7, 6, 12, 2], &near), Some(3));
+        assert_eq!(farthest(&[], &near), None);
+    }
+
+    #[test]
+    fn zoom_stays_between_its_limits() {
+        let mut p = Preview::new();
+        for _ in 0..40 {
+            let _ = p.update(Message::ZoomIn);
+        }
+        assert_eq!(p.zoom, ZOOM_MAX);
+        for _ in 0..80 {
+            let _ = p.update(Message::ZoomOut);
+        }
+        assert_eq!(p.zoom, ZOOM_MIN);
+    }
+}

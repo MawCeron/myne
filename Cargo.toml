@@ -7,9 +7,10 @@ description = "Editor for groff documents written with the mom macros, with a li
 rust-version = "1.92"
 
 [dependencies]
-iced = { version = "0.14", default-features = false, features = ["tiny-skia", "wayland", "x11", "thread-pool", "advanced"] }
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "wayland", "x11", "thread-pool", "advanced", "image-without-codecs"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 dirs = "6"
+pdfium-render = { version = "0.8", default-features = false, features = ["pdfium_latest", "sync"] }
 gettext-rs = { version = "0.8", features = ["gettext-system"] }
 anyhow = "1"
 thiserror = "2"

@@ -3,14 +3,19 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use gettextrs::gettext;
 use iced::theme::Mode;
-use iced::widget::{button, column, container, row, scrollable, text};
-use iced::{Element, Subscription, Task};
+use iced::widget::{Space, button, column, container, row, scrollable, text};
+use iced::{Element, Fill, Subscription, Task};
 
+use crate::blocking;
 use crate::code_view::{self, Document, Editor};
+use crate::compiler::{self, CompileError, CompileRequest, Job, Outcome, Severity};
+use crate::config::Config;
 use crate::editor;
+use crate::preview::{self, Preview};
 use crate::theme::{self, Palette};
 
 pub struct App {
@@ -19,6 +24,10 @@ pub struct App {
     dirty: bool,
     status: String,
     mode: Mode,
+    config: Config,
+    preview: Preview,
+    /// Compile as soon as the document is on disk (the Compile button pressed on unsaved text).
+    compile_after_save: bool,
     /// Scroll offset and size of the text area, `(x, y, width, height)`.
     viewport: (f32, f32, f32, f32),
 }
@@ -35,16 +44,24 @@ pub enum Message {
     SaveAs,
     SavePicked(Option<PathBuf>),
     Saved(Result<(), String>),
+    Compile,
+    /// Behind an `Arc` because the error is not `Clone`, and messages must be.
+    Compiled(Arc<(Result<Outcome, CompileError>, Vec<compiler::Diagnostic>)>),
+    Preview(preview::Message),
 }
 
 impl App {
     pub fn new(path: Option<PathBuf>) -> (Self, Task<Message>) {
+        let (config, config_error) = Config::load();
         let app = Self {
             path: None,
             editor: Editor::new(Document::new()),
             dirty: false,
-            status: String::new(),
+            status: config_error.map(|e| format!("{e:#}")).unwrap_or_default(),
             mode: Mode::None,
+            config,
+            preview: Preview::new(),
+            compile_after_save: false,
             viewport: (0.0, 0.0, 0.0, 0.0),
         };
         let open = path.map_or_else(Task::none, |p| Task::done(Message::Opened(Some(p))));
@@ -121,10 +138,22 @@ impl App {
             }
             Message::SavePicked(None) => {}
             Message::SavePicked(Some(path)) => return self.save_to(path),
-            Message::Saved(Ok(())) => {}
+            Message::Saved(Ok(())) => {
+                if std::mem::take(&mut self.compile_after_save) || self.config.compile_on_save {
+                    return self.compile();
+                }
+            }
+            Message::Compile if self.path.is_some() && !self.dirty => return self.compile(),
+            Message::Compile => {
+                self.compile_after_save = true;
+                return self.update(Message::Save);
+            }
+            Message::Compiled(done) => return self.finish_compilation(&done.0, &done.1),
+            Message::Preview(message) => return self.preview.update(message).map(Message::Preview),
             Message::Saved(Err(error)) => {
                 // The text did not reach the disk: it is still unsaved.
                 self.dirty = true;
+                self.compile_after_save = false;
                 self.status = error;
             }
         }
@@ -136,11 +165,20 @@ impl App {
         let toolbar = row![
             button(text(gettext("Open"))).on_press(Message::Open),
             button(text(gettext("Save"))).on_press(Message::Save),
+            button(text(gettext("Compile"))).on_press(Message::Compile),
+            Space::new().width(Fill),
+            button(text("−")).on_press(Message::Preview(preview::Message::ZoomOut)),
+            button(text(format!("{}%", self.preview.zoom_percent())))
+                .on_press(Message::Preview(preview::Message::ZoomReset)),
+            button(text("+")).on_press(Message::Preview(preview::Message::ZoomIn)),
         ]
         .spacing(8);
         column![
             container(toolbar).padding(8),
-            editor::view(&self.editor, &p, true, true),
+            row![
+                container(editor::view(&self.editor, &p, true, true)).width(Fill),
+                container(self.preview.view(&p).map(Message::Preview)).width(Fill),
+            ],
             container(text(&self.status).size(13)).padding(8),
         ]
         .into()
@@ -156,6 +194,54 @@ impl App {
             return Task::none();
         }
         iced::widget::operation::scroll_to(editor::scroll_id(), scrollable::AbsoluteOffset { x, y })
+    }
+
+    fn compile(&mut self) -> Task<Message> {
+        let Some(source) = self.path.clone() else { return Task::none() };
+        let request = CompileRequest { source, options: self.config.compile_options() };
+        self.status = gettext("Compiling…");
+        Task::perform(
+            blocking::run(move || {
+                let mut diagnostics = Vec::new();
+                let result = compiler::run(&request, &Job::new(), |d| diagnostics.push(d.clone()));
+                (result, diagnostics)
+            }),
+            |done| Message::Compiled(Arc::new(done)),
+        )
+    }
+
+    fn finish_compilation(
+        &mut self,
+        result: &Result<Outcome, CompileError>,
+        diagnostics: &[compiler::Diagnostic],
+    ) -> Task<Message> {
+        // ponytail: one line for now (the first error); the log panel shows all of it.
+        let first_error = diagnostics.iter().find(|d| d.severity == Severity::Error);
+        let report = match result {
+            Ok(Outcome::Finished(report)) => report,
+            Ok(Outcome::Cancelled) => return Task::none(),
+            Err(error) => {
+                self.status = error.to_string();
+                return Task::none();
+            }
+        };
+        let seconds = format!("{:.1}", report.elapsed.as_secs_f64());
+        if report.success {
+            self.status = gettext("Compiled in {seconds} s: {errors} errors, {warnings} warnings")
+                .replace("{seconds}", &seconds)
+                .replace("{errors}", &report.errors.to_string())
+                .replace("{warnings}", &report.warnings.to_string());
+            return self.preview.load(report.pdf.clone()).map(Message::Preview);
+        }
+        self.status = match first_error {
+            Some(d) => match d.line {
+                Some(line) => format!("{}: {}", line, d.message),
+                None => d.message.clone(),
+            },
+            None => gettext("The compiler failed (exit status {status})")
+                .replace("{status}", &report.exit_status.map_or("?".into(), |s| s.to_string())),
+        };
+        Task::none()
     }
 
     fn save_to(&mut self, path: PathBuf) -> Task<Message> {

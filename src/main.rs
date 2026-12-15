@@ -2,13 +2,13 @@
 //! Myne: editor for groff documents written with the mom macros.
 
 mod app;
+mod blocking;
 mod code_view;
-// ponytail: not wired to the window yet (compile comes with the log panel).
-#[allow(dead_code)]
 mod compiler;
-#[allow(dead_code)]
 mod config;
 mod editor;
+mod pdf;
+mod preview;
 mod syntax;
 mod theme;
 
@@ -49,7 +49,22 @@ fn init_locale() {
     let _ = textdomain("myne");
 }
 
+/// Page bitmaps are megabytes, made and dropped on pool threads. With glibc's default, after the first
+/// free of one the allocator starts serving such sizes from per-thread heaps that never give the
+/// memory back, and the resident size grows with every page seen. A fixed threshold keeps them in
+/// `mmap`, returned at once.
+// ponytail: glibc only; Windows and macOS have other allocators, measure there before adding anything.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn fix_big_allocations() {
+    // SAFETY: plain call at the start of main, before any thread exists.
+    unsafe {
+        libc::mallopt(libc::M_MMAP_THRESHOLD, 128 * 1024);
+    }
+}
+
 fn main() -> iced::Result {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    fix_big_allocations();
     init_locale();
     let path = std::env::args_os().nth(1).map(Into::into);
     iced::application(move || app::App::new(path.clone()), app::App::update, app::App::view)

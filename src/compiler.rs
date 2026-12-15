@@ -221,6 +221,7 @@ pub fn build_argv(
 
 /// Returns the program of the command line, if it can be found in `PATH`
 /// (or, for a path, if it exists).
+#[allow(dead_code)] // the missing-compiler notice comes with the preferences
 pub fn find_program(command: &str) -> Option<PathBuf> {
     let argv = shlex::split(command)?;
     which::which(argv.first()?).ok()

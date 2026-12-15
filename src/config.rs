@@ -72,6 +72,7 @@ impl Config {
     }
 
     /// Writes the configuration atomically (temporary file + rename).
+    #[allow(dead_code)] // the preferences dialog saves it
     pub fn save(&self) -> anyhow::Result<()> {
         let path = Self::path();
         if let Some(dir) = path.parent() {
