@@ -491,7 +491,10 @@ impl App {
     pub fn view(&self) -> Element<'_, Message> {
         let p = Palette::of(self.mode);
         match self.screen {
-            Screen::Preferences => preferences::view(&self.config, &p).map(Message::Preferences),
+            Screen::Preferences => {
+                let doc = self.doc();
+                preferences::view(&self.config, &p, doc.status_error.then_some(doc.status.as_str())).map(Message::Preferences)
+            }
             Screen::Help => help::view(&p, Message::Escape),
             Screen::Document => column![self.document_view(&p), self.status_bar(&p)].into(),
         }
@@ -646,10 +649,14 @@ impl App {
         let bar = row![
             text(&doc.status).size(13).color(if doc.status_error { p.error } else { p.dim }),
             Space::new().width(Fill),
-            text(format!("Ln {line}, Col {column}")).size(13).color(p.dim),
+            text(format!("Ln {line}, Col {column}")).size(13).color(p.dim).width(Length::Fixed(110.0)).align_x(iced::alignment::Horizontal::Right),
             theme::separator(p),
             zoom("−".into(), preview::Message::ZoomOut),
-            zoom(format!("{}%", doc.preview.zoom_percent()), preview::Message::ZoomFit),
+            button(text(format!("{}%", doc.preview.zoom_percent())).size(13).width(Fill).align_x(Center))
+                .padding([0, 6])
+                .width(Length::Fixed(52.0))
+                .on_press(Message::Zoom(preview::Message::ZoomFit))
+                .style(theme::link(p)),
             zoom("+".into(), preview::Message::ZoomIn),
         ]
         .spacing(10)

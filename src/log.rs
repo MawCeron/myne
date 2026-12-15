@@ -64,6 +64,9 @@ impl Log {
     pub fn view(&self, p: &Palette) -> Element<'_, Message> {
         let p = *p;
         let mut rows = column![].spacing(2).padding([0, 8]);
+        if self.entries.is_empty() {
+            rows = rows.push(container(text(i18n::t(Key::PressToCompile)).size(13).color(p.dim)).padding([8, 0]));
+        }
         for entry in &self.entries {
             rows = rows.push(match entry {
                 Entry::Header(title) => Element::from(container(text(title.as_str()).size(13)).padding([6, 0])),

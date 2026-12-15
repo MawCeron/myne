@@ -12,6 +12,7 @@ use iced::widget::image::Handle;
 use iced::widget::{column, container, image, scrollable, text};
 use iced::{Color, Element, Fill, Task};
 
+use crate::i18n::{self, Key};
 use crate::blocking;
 use crate::pdf;
 use crate::theme::Palette;
@@ -183,7 +184,8 @@ impl Preview {
             return container(text(error.as_str()).size(13).color(p.dim)).padding(GAP).width(Fill).height(Fill).into();
         }
         if self.sizes.is_empty() {
-            return container(text("")).width(Fill).height(Fill).into();
+            // nothing to show yet: say what to do
+            return container(text(i18n::t(Key::PressToCompile)).size(13).color(p.dim)).center(Fill).into();
         }
         let mut pages = column![].spacing(GAP).padding(GAP).align_x(iced::Center);
         for (i, &(w, h)) in self.sizes.iter().enumerate() {

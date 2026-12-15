@@ -46,7 +46,8 @@ pub fn apply(config: &mut Config, message: Message) {
     }
 }
 
-pub fn view<'a>(config: &'a Config, p: &Palette) -> Element<'a, Message> {
+/// `error`: what went wrong with the last change, shown under the form where it was made.
+pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Element<'a, Message> {
     let p = *p;
     let languages: Vec<Choice> =
         std::iter::once(Choice(None)).chain(Lang::ALL.into_iter().map(|l| Choice(Some(l)))).collect();
@@ -114,6 +115,10 @@ pub fn view<'a>(config: &'a Config, p: &Palette) -> Element<'a, Message> {
     ]
     .spacing(28)
     .width(440);
+    let form = match error {
+        Some(error) => form.push(text(error).size(13).color(p.error)),
+        None => form,
+    };
     column![top, container(form).padding(32).center_x(Fill).height(Fill)].into()
 }
 
