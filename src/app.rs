@@ -9,8 +9,8 @@ use iced::futures::channel::mpsc;
 use iced::keyboard::{self, Key as KeyPress, Modifiers};
 use iced::theme::Mode;
 use iced::widget::pane_grid::{self, PaneGrid};
-use iced::widget::{Space, button, column, container, row, scrollable, svg, text, tooltip};
-use iced::{Center, Color, Element, Fill, Subscription, Task};
+use iced::widget::{Space, button, column, container, row, scrollable, text};
+use iced::{Center, Element, Fill, Subscription, Task};
 
 use crate::code_view::document::Position;
 use crate::code_view::{self, Document, Editor};
@@ -245,11 +245,10 @@ impl App {
 
     pub fn view(&self) -> Element<'_, Message> {
         let p = Palette::of(self.mode);
-        let body = match self.screen {
+        match self.screen {
             Screen::Preferences => preferences::view(&self.config, &p).map(Message::Preferences),
-            Screen::Document => self.document_view(&p),
-        };
-        column![body, self.status_bar(&p)].into()
+            Screen::Document => column![self.document_view(&p), self.status_bar(&p)].into(),
+        }
     }
 
     fn document_view(&self, p: &Palette) -> Element<'_, Message> {
@@ -289,24 +288,8 @@ impl App {
 
     fn toolbar(&self, p: &Palette) -> Element<'_, Message> {
         let p = *p;
-        // Thin icons of the project, in the colour of the text; the name shows on hover.
-        let icon = |bytes: &'static [u8], key: Key, message: Option<Message>| -> Element<'_, Message> {
-            let enabled = message.is_some();
-            let glyph = svg(svg::Handle::from_memory(bytes)).width(16).height(16).style(move |_, _| svg::Style {
-                color: Some(if enabled { p.fg } else { Color { a: 0.5, ..p.dim } }),
-            });
-            tooltip(
-                button(glyph).padding([0, 10]).on_press_maybe(message).style(theme::link(p)),
-                container(text(i18n::t(key)).size(12)).padding([2, 6]).style(theme::bar(p)),
-                tooltip::Position::Bottom,
-            )
-            .into()
-        };
-        macro_rules! action {
-            ($name:literal) => {
-                include_bytes!(concat!("../data/icons/hicolor/scalable/actions/myne-", $name, "-symbolic.svg"))
-            };
-        }
+        let icon = |name: &'static [u8], key: Key, message: Option<Message>| theme::icon(p, name, i18n::t(key), message);
+        use theme::action;
         let bar = row![
             icon(action!("open"), Key::Open, Some(Message::Open)),
             icon(action!("save"), Key::Save, Some(Message::Save)),

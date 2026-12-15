@@ -6,8 +6,17 @@
 //! and warning colours leave the greys: they have to be told apart from text.
 
 use iced::theme::Mode;
-use iced::widget::{button, container};
-use iced::{Border, Color, Theme, border};
+use iced::overlay::menu;
+use iced::widget::{button, checkbox, container, pick_list, svg, text, text_input, tooltip};
+use iced::{Border, Color, Element, Theme, border};
+
+/// The bytes of one of the icons in `data/icons/hicolor/scalable/actions`.
+macro_rules! action {
+    ($name:literal) => {
+        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/icons/hicolor/scalable/actions/myne-", $name, "-symbolic.svg"))
+    };
+}
+pub(crate) use action;
 
 const G10: Color = Color::from_rgb8(0xe1, 0xe1, 0xe1);
 const G20: Color = Color::from_rgb8(0xb4, 0xb4, 0xb4);
@@ -104,6 +113,82 @@ pub fn link(p: Palette) -> impl Fn(&Theme, button::Status) -> button::Style {
         text_color: if status == button::Status::Disabled { Color { a: 0.5, ..p.dim } } else { p.fg },
         border: border::rounded(0),
         ..button::Style::default()
+    }
+}
+
+/// An icon button in the colour of the text, dimmed when it has nothing to do; its name shows on hover.
+pub fn icon<'a, M: Clone + 'a>(p: Palette, bytes: &'static [u8], label: &str, message: Option<M>) -> Element<'a, M> {
+    let color = if message.is_some() { p.fg } else { Color { a: 0.5, ..p.dim } };
+    let glyph = svg(svg::Handle::from_memory(bytes)).width(16).height(16).style(move |_, _| svg::Style { color: Some(color) });
+    tooltip(
+        button(glyph).padding([0, 10]).on_press_maybe(message).style(link(p)),
+        container(text(label.to_owned()).size(12)).padding([2, 6]).style(bar(p)),
+        tooltip::Position::Bottom,
+    )
+    .into()
+}
+
+/// A square box, filled with the text colour when checked.
+pub fn check(p: Palette) -> impl Fn(&Theme, checkbox::Status) -> checkbox::Style {
+    move |_, status| {
+        let (checked, hovered) = match status {
+            checkbox::Status::Active { is_checked } | checkbox::Status::Disabled { is_checked } => (is_checked, false),
+            checkbox::Status::Hovered { is_checked } => (is_checked, true),
+        };
+        checkbox::Style {
+            background: if checked { p.fg } else { p.bg }.into(),
+            icon_color: p.bg,
+            border: Border { color: if checked || hovered { p.fg } else { p.dim }, width: 1.0, radius: 0.0.into() },
+            text_color: Some(p.fg),
+        }
+    }
+}
+
+/// A text field: the page colour, a one-pixel edge that darkens on focus.
+pub fn field(p: Palette) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
+    move |_, status| {
+        let color = match status {
+            text_input::Status::Focused { .. } => p.fg,
+            text_input::Status::Hovered => p.dim,
+            _ => p.border,
+        };
+        text_input::Style {
+            background: p.bg.into(),
+            border: Border { color, width: 1.0, radius: 0.0.into() },
+            icon: p.dim,
+            placeholder: p.dim,
+            value: p.fg,
+            selection: p.selection,
+        }
+    }
+}
+
+/// A drop-down in the same look as the text field.
+pub fn choice(p: Palette) -> impl Fn(&Theme, pick_list::Status) -> pick_list::Style {
+    move |_, status| {
+        let color = match status {
+            pick_list::Status::Active => p.border,
+            _ => p.dim,
+        };
+        pick_list::Style {
+            text_color: p.fg,
+            placeholder_color: p.dim,
+            handle_color: p.dim,
+            background: p.bg.into(),
+            border: Border { color, width: 1.0, radius: 0.0.into() },
+        }
+    }
+}
+
+/// The list that opens from a drop-down.
+pub fn choices(p: Palette) -> impl Fn(&Theme) -> menu::Style {
+    move |_| menu::Style {
+        background: p.bg.into(),
+        border: p.edge(),
+        text_color: p.fg,
+        selected_text_color: p.fg,
+        selected_background: p.hover.into(),
+        shadow: iced::Shadow::default(),
     }
 }
 

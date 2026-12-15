@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The preferences screen: what the config file holds, edited in place.
 
-use iced::widget::{button, checkbox, column, container, pick_list, text, text_input};
+use iced::widget::{checkbox, column, container, pick_list, text, text_input};
 use iced::{Center, Element, Fill};
 
 use crate::config::Config;
@@ -51,39 +51,64 @@ pub fn view<'a>(config: &'a Config, p: &Palette) -> Element<'a, Message> {
     let languages: Vec<Choice> =
         std::iter::once(Choice(None)).chain(Lang::ALL.into_iter().map(|l| Choice(Some(l)))).collect();
     let selected = Choice(Lang::from_code(&config.language));
-    let heading = |key| text(i18n::t(key)).size(13).color(p.dim);
+    let heading = |key| text(i18n::t(key)).size(12).color(p.dim);
+    let check = |on: bool, key: Key, message: fn(bool) -> Message| {
+        checkbox(on).label(i18n::t(key)).size(16).text_size(13).on_toggle(message).style(theme::check(p))
+    };
     let top = container(
         iced::widget::row![
-            button(text(format!("←  {}", i18n::t(Key::Back))).size(13))
-                .padding([0, 10])
-                .on_press(Message::Back)
-                .style(theme::link(p)),
-            text(i18n::t(Key::Preferences)).size(13).color(p.dim),
+            theme::icon(p, theme::action!("back"), i18n::t(Key::Back), Some(Message::Back)),
+            text(i18n::t(Key::Preferences)).size(13),
         ]
-        .spacing(12)
+        .spacing(2)
         .align_y(Center),
     )
     .height(32)
     .center_y(32)
     .width(Fill)
     .style(theme::bar(p));
+    let section = |title: Key, items: Vec<Element<'a, Message>>| {
+        column![heading(title), column(items).spacing(8)].spacing(10)
+    };
     let form = column![
-        heading(Key::Language),
-        pick_list(languages, Some(selected), Message::Language),
-        heading(Key::CompileCommand),
-        text_input("pdfmom", &config.command).on_input(Message::Command),
-        checkbox(config.compile_on_save).label(i18n::t(Key::CompileOnSave)).on_toggle(Message::CompileOnSave),
-        heading(Key::Preprocessors),
-        checkbox(config.tbl).label(i18n::t(Key::Tables)).on_toggle(Message::Tables),
-        checkbox(config.eqn).label(i18n::t(Key::Equations)).on_toggle(Message::Equations),
-        checkbox(config.pic).label(i18n::t(Key::Diagrams)).on_toggle(Message::Diagrams),
-        checkbox(config.refer).label(i18n::t(Key::Bibliography)).on_toggle(Message::Bibliography),
-        heading(Key::Log),
-        checkbox(config.show_log_on_error).label(i18n::t(Key::ShowLogOnError)).on_toggle(Message::ShowLogOnError),
+        section(
+            Key::Language,
+            vec![pick_list(languages, Some(selected), Message::Language)
+                .text_size(13)
+                .padding([5, 8])
+                .style(theme::choice(p))
+                .menu_style(theme::choices(p))
+                .into()],
+        ),
+        section(
+            Key::CompileCommand,
+            vec![
+                text_input("pdfmom", &config.command)
+                    .size(13)
+                    .padding([5, 8])
+                    .on_input(Message::Command)
+                    .style(theme::field(p))
+                    .into(),
+                check(config.compile_on_save, Key::CompileOnSave, Message::CompileOnSave).into(),
+            ],
+        ),
+        section(
+            Key::Preprocessors,
+            vec![
+                check(config.tbl, Key::Tables, Message::Tables).into(),
+                check(config.eqn, Key::Equations, Message::Equations).into(),
+                check(config.pic, Key::Diagrams, Message::Diagrams).into(),
+                check(config.refer, Key::Bibliography, Message::Bibliography).into(),
+            ],
+        ),
+        section(
+            Key::Log,
+            vec![check(config.show_log_on_error, Key::ShowLogOnError, Message::ShowLogOnError).into()],
+        ),
     ]
-    .spacing(10)
-    .width(420);
-    column![top, container(form).padding(24).width(Fill).height(Fill)].into()
+    .spacing(28)
+    .width(440);
+    column![top, container(form).padding(32).center_x(Fill).height(Fill)].into()
 }
 
 #[cfg(test)]

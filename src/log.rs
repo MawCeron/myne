@@ -65,7 +65,6 @@ impl Log {
 
     pub fn view(&self, p: &Palette) -> Element<'_, Message> {
         let p = *p;
-        let dim = p.dim;
         let mut rows = column![].spacing(2).padding([0, 8]);
         for entry in &self.entries {
             rows = rows.push(match entry {
@@ -78,11 +77,13 @@ impl Log {
             });
         }
         let top = row![
-            text(i18n::t(Key::Log)).size(13).color(dim),
+            text(i18n::t(Key::Log)).size(13),
             Space::new().width(Fill),
-            button(text(i18n::t(Key::ClearLog)).size(12)).padding([0, 6]).on_press(Message::Clear).style(theme::link(p)),
+            theme::icon(p, theme::action!("clear"), i18n::t(Key::ClearLog), Some(Message::Clear)),
         ]
-        .padding([2, 8]);
+        .padding(iced::Padding { left: 12.0, right: 2.0, ..iced::Padding::ZERO })
+        .height(28)
+        .align_y(iced::Center);
         container(column![top, scrollable(rows).anchor_bottom().width(Fill).height(Fill)])
             .height(Length::Fixed(HEIGHT))
             .width(Fill)
