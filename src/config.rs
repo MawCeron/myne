@@ -41,7 +41,7 @@ impl Default for Config {
 
 impl Config {
     pub fn path() -> PathBuf {
-        glib::user_config_dir().join("myne").join("config.toml")
+        dirs::config_dir().unwrap_or_default().join("myne").join("config.toml")
     }
 
     /// Loads the configuration. A missing file gives the defaults; an

@@ -7,14 +7,10 @@ description = "Editor for groff documents written with the mom macros, with a li
 rust-version = "1.92"
 
 [dependencies]
-adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
-gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
-sourceview5 = { version = "0.11", features = ["v5_12"] }
-poppler-rs = { version = "0.26", features = ["v0_82"] }
-cairo-rs = "0.22"
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "wayland", "x11", "thread-pool", "advanced"] }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+dirs = "6"
 gettext-rs = { version = "0.8", features = ["gettext-system"] }
-gio = "0.22"
-glib = "0.22"
 anyhow = "1"
 thiserror = "2"
 shlex = "1"
@@ -26,5 +22,6 @@ toml = "0.9"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-[build-dependencies]
-glib-build-tools = "0.22"
+[profile.release]
+lto = true
+strip = true
