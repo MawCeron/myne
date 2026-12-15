@@ -49,6 +49,10 @@ pub struct App {
     compile_after_save: bool,
     /// Scroll offset and size of the text area, `(x, y, width, height)`.
     viewport: (f32, f32, f32, f32),
+    /// Where the divider is (0..1 of the editor's side) and how wide the window is: together they
+    /// say how wide the preview is, without waiting for it to tell.
+    ratio: f32,
+    window_width: f32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -92,6 +96,7 @@ pub enum Message {
     ShowPreferences,
     Preferences(preferences::Message),
     Resized(pane_grid::ResizeEvent),
+    Window(f32),
 }
 
 impl App {
@@ -121,9 +126,12 @@ impl App {
             run: 0,
             compile_after_save: false,
             viewport: (0.0, 0.0, 0.0, 0.0),
+            ratio: 0.5,
+            window_width: 0.0,
         };
         let open = path.map_or_else(Task::none, |p| Task::done(Message::Opened(Some(p))));
-        (app, Task::batch([open, iced::system::theme().map(Message::ThemeChanged)]))
+        let size = iced::window::oldest().and_then(iced::window::size).map(|s| Message::Window(s.width));
+        (app, Task::batch([open, size, iced::system::theme().map(Message::ThemeChanged)]))
     }
 
     pub fn title(&self) -> String {
@@ -142,6 +150,7 @@ impl App {
     pub fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
             iced::system::theme_changes().map(Message::ThemeChanged),
+            iced::window::resize_events().map(|(_, size)| Message::Window(size.width)),
             keyboard::listen().filter_map(|event| match event {
                 keyboard::Event::KeyPressed { key, modifiers, .. } => shortcut(key, modifiers),
                 _ => None,
@@ -234,13 +243,27 @@ impl App {
                 let click = code_view::Action::Click { at, extend: false, upstream: false };
                 return self.update(Message::Edit(click));
             }
-            Message::Resized(event) => self.panes.resize(event.split, event.ratio.clamp(0.2, 0.8)),
+            Message::Resized(event) => {
+                self.ratio = event.ratio.clamp(0.2, 0.8);
+                self.panes.resize(event.split, self.ratio);
+                return self.fit_preview();
+            }
+            Message::Window(width) => {
+                self.window_width = width;
+                return self.fit_preview();
+            }
             Message::ToggleLog => self.log.set_visible(!self.log.is_visible()),
             Message::ShowPreferences => self.screen = Screen::Preferences,
             Message::Preferences(preferences::Message::Back) => self.screen = Screen::Document,
             Message::Preferences(change) => self.change_preferences(change),
         }
         Task::none()
+    }
+
+    /// Tells the preview how wide its pane is (the panes are one pixel apart).
+    fn fit_preview(&mut self) -> Task<Message> {
+        let width = (self.window_width - 1.0) * (1.0 - self.ratio);
+        self.preview.update(preview::Message::ViewWidth(width)).map(Message::Preview)
     }
 
     pub fn view(&self) -> Element<'_, Message> {

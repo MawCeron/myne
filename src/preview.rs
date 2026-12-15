@@ -61,6 +61,8 @@ pub enum Message {
     Sizes(u64, Result<Vec<(f32, f32)>, String>),
     Drawn { generation: u64, page: usize, result: Result<(u32, u32, Vec<u8>), String> },
     Scrolled { y: f32, height: f32, width: f32 },
+    /// The width the view now has, when the window or the divider moved it.
+    ViewWidth(f32),
     ZoomIn,
     ZoomOut,
     /// Zoom so the widest page fills the view, and keep doing so as the view changes.
@@ -136,6 +138,13 @@ impl Preview {
                 let resized = std::mem::replace(&mut self.view_width, width) != width;
                 let fit = if resized { self.apply_fit() } else { Task::none() };
                 Task::batch([fit, self.request()])
+            }
+            Message::ViewWidth(width) => {
+                if std::mem::replace(&mut self.view_width, width) != width {
+                    self.apply_fit()
+                } else {
+                    Task::none()
+                }
             }
             Message::ZoomIn => {
                 self.fit = false;
