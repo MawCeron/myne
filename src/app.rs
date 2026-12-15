@@ -176,7 +176,11 @@ impl App {
             Message::Opened(Some(path)) => {
                 return Task::perform(
                     async move {
-                        let read = std::fs::read_to_string(&path).map_err(|e| e.to_string());
+                        let read = std::fs::read_to_string(&path).map_err(|e| match e.kind() {
+                            // a PDF or an image: the text of the error would only be Rust's own
+                            std::io::ErrorKind::InvalidData => i18n::t(Key::NotText).to_owned(),
+                            _ => e.to_string(),
+                        });
                         (path, read)
                     },
                     |(path, read)| Message::Loaded(path, read),
@@ -507,7 +511,10 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 async fn pick_open() -> Option<PathBuf> {
-    rfd::AsyncFileDialog::new().pick_file().await.map(|f| f.path().to_path_buf())
+    rfd::AsyncFileDialog::new()
+        .add_filter("groff", &["mom", "ms", "me", "mm", "man", "roff", "tmac", "txt"])
+        .pick_file()
+        .await.map(|f| f.path().to_path_buf())
 }
 
 async fn pick_save(name: String) -> Option<PathBuf> {
