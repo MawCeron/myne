@@ -293,10 +293,10 @@ impl App {
         let bar = row![
             icon(action!("open"), Key::Open, Some(Message::Open)),
             icon(action!("save"), Key::Save, Some(Message::Save)),
-            theme::separator(p),
+            Space::new().width(Fill),
             icon(action!("compile"), Key::Compile, self.compiler_found.then_some(Message::Compile)),
             icon(action!("log"), Key::Log, Some(Message::ToggleLog)),
-            Space::new().width(Fill),
+            theme::separator(p),
             icon(action!("preferences"), Key::Preferences, Some(Message::ShowPreferences)),
         ]
         .spacing(2)
