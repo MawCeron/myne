@@ -463,6 +463,7 @@ impl App {
         let icon = |name: &'static [u8], key: Key, message: Option<Message>| theme::icon(p, name, i18n::t(key), message);
         use theme::action;
         let bar = row![
+            icon(action!("new"), Key::New, Some(Message::NewTab)),
             icon(action!("open"), Key::Open, Some(Message::Open)),
             icon(action!("save"), Key::Save, Some(Message::Save)),
             Space::new().width(Fill),
@@ -545,7 +546,7 @@ fn shortcut(key: KeyPress, modifiers: Modifiers) -> Option<Message> {
     let shift = modifiers.shift();
     match (c.to_lowercase().as_str(), shift) {
         ("o", false) => Some(Message::Open),
-        ("t", false) => Some(Message::NewTab),
+        ("t" | "n", false) => Some(Message::NewTab),
         ("w", false) => Some(Message::CloseActive),
         ("s", false) => Some(Message::Save),
         ("s", true) => Some(Message::SaveAs),
