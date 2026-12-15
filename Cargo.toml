@@ -11,7 +11,6 @@ iced = { version = "0.14", default-features = false, features = ["tiny-skia", "w
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 dirs = "6"
 pdfium-render = { version = "0.8", default-features = false, features = ["pdfium_latest", "sync"] }
-gettext-rs = { version = "0.8", features = ["gettext-system"] }
 anyhow = "1"
 thiserror = "2"
 shlex = "1"

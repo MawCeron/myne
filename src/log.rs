@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The compilation log: what pdfmom said, one row per message, with the latest at the bottom.
+
+use iced::widget::{button, column, container, row, scrollable, text, Space};
+use iced::{Element, Fill, Length};
+
+use crate::compiler::{Diagnostic, Severity};
+use crate::i18n::{self, Key};
+use crate::theme::Palette;
+
+const HEIGHT: f32 = 180.0;
+
+#[derive(Debug, Clone)]
+pub enum Message {
+    Clear,
+    /// Go to this line (1-based) of the document.
+    Jump(u32),
+}
+
+enum Entry {
+    /// Starts the section of a compilation.
+    Header(String),
+    Diagnostic(Diagnostic),
+    /// A message from Myne itself, not from groff.
+    Note(Severity, String),
+}
+
+pub struct Log {
+    entries: Vec<Entry>,
+    visible: bool,
+    /// File name of the document being compiled: only the rows about it can jump to a line.
+    source: String,
+}
+
+impl Log {
+    pub fn new() -> Self {
+        Self { entries: Vec::new(), visible: false, source: String::new() }
+    }
+
+    pub fn is_visible(&self) -> bool {
+        self.visible
+    }
+
+    pub fn set_visible(&mut self, visible: bool) {
+        self.visible = visible;
+    }
+
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    /// Starts the section of a new compilation of the file `source`.
+    pub fn begin(&mut self, title: String, source: String) {
+        self.entries.push(Entry::Header(title));
+        self.source = source;
+    }
+
+    pub fn push(&mut self, diagnostic: Diagnostic) {
+        self.entries.push(Entry::Diagnostic(diagnostic));
+    }
+
+    pub fn note(&mut self, severity: Severity, text: String) {
+        self.entries.push(Entry::Note(severity, text));
+    }
+
+    pub fn view(&self, p: &Palette) -> Element<'_, Message> {
+        let dim = p.dim;
+        let mut rows = column![].spacing(2).padding([0, 8]);
+        for entry in &self.entries {
+            rows = rows.push(match entry {
+                Entry::Header(title) => Element::from(container(text(title.as_str()).size(13)).padding([6, 0])),
+                Entry::Note(severity, message) => line(*severity, message, None, None),
+                Entry::Diagnostic(d) => {
+                    let jump = d.line.filter(|_| self.is_about_the_document(d));
+                    line(d.severity, &d.message, Some(location(d)), jump)
+                }
+            });
+        }
+        let top = row![
+            text(i18n::t(Key::Log)).size(13).color(dim),
+            Space::new().width(Fill),
+            button(text(i18n::t(Key::ClearLog)).size(12)).on_press(Message::Clear).style(button::text),
+        ]
+        .padding([2, 8]);
+        let surface = p.surface;
+        container(column![top, scrollable(rows).anchor_bottom().width(Fill).height(Fill)])
+            .height(Length::Fixed(HEIGHT))
+            .width(Fill)
+            .style(move |_| container::Style { background: Some(surface.into()), ..Default::default() })
+            .into()
+    }
+
+    /// Messages from groff's own macro files say `file:line` of those files, not of the document.
+    fn is_about_the_document(&self, d: &Diagnostic) -> bool {
+        match &d.file {
+            Some(file) => std::path::Path::new(file).file_name().is_some_and(|n| n == self.source.as_str()),
+            None => true,
+        }
+    }
+}
+
+/// "troff · doc.mom:12", "gropdf · line 3", "mom".
+fn location(d: &Diagnostic) -> String {
+    match (&d.program, &d.file, d.line) {
+        (Some(prog), Some(file), Some(line)) => format!("{prog} · {file}:{line}"),
+        (None, Some(file), Some(line)) => format!("{file}:{line}"),
+        (Some(prog), None, Some(line)) => {
+            i18n::fill(Key::LineIn, &[("prog", prog), ("line", &line.to_string())])
+        }
+        (Some(prog), _, None) => prog.clone(),
+        (None, Some(file), None) => file.clone(),
+        (None, None, _) => String::new(),
+    }
+}
+
+fn line<'a>(
+    severity: Severity,
+    message: &'a str,
+    location: Option<String>,
+    jump: Option<u32>,
+) -> Element<'a, Message> {
+    let marker = match severity {
+        Severity::Error => text("●").size(12).style(text::danger),
+        Severity::Warning => text("●").size(12).style(text::warning),
+        Severity::Info => text(" ").size(12),
+    };
+    let mut body = column![text(message).size(13)];
+    if let Some(location) = location.filter(|l| !l.is_empty()) {
+        body = body.push(text(location).size(11).style(text::secondary));
+    }
+    button(row![marker, body].spacing(8))
+        .on_press_maybe(jump.map(Message::Jump))
+        .padding([2, 0])
+        .width(Fill)
+        .style(button::text)
+        .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn diag(prog: Option<&str>, file: Option<&str>, line: Option<u32>) -> Diagnostic {
+        Diagnostic {
+            severity: Severity::Warning,
+            program: prog.map(Into::into),
+            file: file.map(Into::into),
+            line,
+            message: String::new(),
+        }
+    }
+
+    #[test]
+    fn locations_say_who_and_where() {
+        i18n::set(i18n::Lang::En);
+        assert_eq!(location(&diag(Some("troff"), Some("doc.mom"), Some(12))), "troff · doc.mom:12");
+        assert_eq!(location(&diag(None, Some("doc.mom"), Some(12))), "doc.mom:12");
+        assert_eq!(location(&diag(Some("gropdf"), None, Some(3))), "gropdf · line 3");
+        assert_eq!(location(&diag(Some("mom"), None, None)), "mom");
+        assert_eq!(location(&diag(None, None, None)), "");
+    }
+
+    #[test]
+    fn only_rows_about_the_document_can_jump() {
+        let mut log = Log::new();
+        log.begin("t".into(), "doc.mom".into());
+        assert!(log.is_about_the_document(&diag(None, Some("doc.mom"), Some(1))));
+        assert!(log.is_about_the_document(&diag(None, Some("/home/me/doc.mom"), Some(1))));
+        assert!(!log.is_about_the_document(&diag(Some("troff"), Some("/usr/share/groff/tmac/om.tmac"), Some(1))));
+        assert!(log.is_about_the_document(&diag(Some("mom"), None, Some(1))));
+    }
+}

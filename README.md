@@ -114,8 +114,8 @@ Building needs Rust 1.92 or later, GTK 4.14, libadwaita 1.5, GtkSourceView 5.12
 and Poppler 0.82. groff is only needed to compile documents, not to build.
 
 There is no install target yet: the desktop file and the icon in `data/` are
-not copied anywhere by the build. The translations are not either: run
-`po/i18n.sh install` once to see Myne in Spanish.
+not copied anywhere by the build. The translations are inside the program:
+pick Spanish in the preferences, or start it with `LANG=es_ES.UTF-8`.
 
 ---
 
@@ -222,7 +222,6 @@ myne/
 │   ├── myne.gresource.xml
 │   └── style.css
 ├── docs/              Development notes, translating and the roadmap
-├── po/                Translations: the template, `es.po` and `i18n.sh`
 ├── src/
 │   ├── application.rs Actions, shortcuts and the About dialog
 │   ├── compiler.rs    Running pdfmom and parsing groff's messages
@@ -263,7 +262,7 @@ See [`docs/roadmap.md`](docs/roadmap.md) for what each release holds.
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 | [docs/roadmap.md](docs/roadmap.md) | What is done and what comes next |
 | [docs/development.md](docs/development.md) | Building, testing, and the rules the code follows |
-| [docs/translating.md](docs/translating.md) | Adding and updating translations |
+| [docs/translating.md](docs/translating.md) | Adding a language or a text |
 
 ---
 

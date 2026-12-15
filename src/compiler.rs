@@ -4,7 +4,7 @@
 //! Plain `std`: no GUI toolkit, so the parser can be unit tested without a
 //! display and the module works on Linux, macOS and Windows.
 
-use gettextrs::gettext;
+use crate::i18n::{self, Key};
 use std::ffi::{OsStr, OsString};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -157,17 +157,17 @@ pub fn parse_line(line: &str) -> Option<Diagnostic> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum CompileError {
-    #[error("{}", gettext("the compile command is empty"))]
+    #[error("{}", i18n::t(Key::EmptyCommand))]
     EmptyCommand,
-    #[error("{}", gettext("the compile command is not valid: {error}").replace("{error}", .0))]
+    #[error("{}", i18n::fill(Key::InvalidCommand, &[("error", .0.as_str())]))]
     InvalidCommand(String),
-    #[error("{}", gettext("the document path is not valid: {path}").replace("{path}", .0))]
+    #[error("{}", i18n::fill(Key::InvalidSource, &[("path", .0.as_str())]))]
     InvalidSource(String),
-    #[error("{}", gettext("could not run the compiler: {error}").replace("{error}", &.0.to_string()))]
+    #[error("{}", i18n::fill(Key::SpawnFailed, &[("error", &.0.to_string())]))]
     Spawn(std::io::Error),
-    #[error("{}", gettext("error while waiting for the compiler: {error}").replace("{error}", &.0.to_string()))]
+    #[error("{}", i18n::fill(Key::WaitFailed, &[("error", &.0.to_string())]))]
     Wait(std::io::Error),
-    #[error("{}", gettext("could not put the PDF in place: {error}").replace("{error}", &.0.to_string()))]
+    #[error("{}", i18n::fill(Key::PutPdf, &[("error", &.0.to_string())]))]
     Io(#[from] std::io::Error),
 }
 

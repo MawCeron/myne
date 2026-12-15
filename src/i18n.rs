@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The interface's language: English or Spanish. The config picks one; without it the system's locale
+//! does, and anything that is not Spanish is English.
+//!
+//! Texts are a table over every `(Key, Lang)` pair, so a missing translation does not compile. The
+//! language in use is one process-wide setting: error messages and the window read it without
+//! being handed it.
+
+use std::sync::atomic::{AtomicU8, Ordering};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lang {
+    En,
+    Es,
+}
+
+impl Lang {
+    /// Every language Myne has, in the order the preferences list them.
+    pub const ALL: [Lang; 2] = [Lang::En, Lang::Es];
+
+    /// The language's own name for itself, so it can be found whatever language is current.
+    pub fn name(self) -> &'static str {
+        match self {
+            Lang::En => "English",
+            Lang::Es => "Español",
+        }
+    }
+
+    /// The code the config file keeps: `en` or `es`.
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::En => "en",
+            Lang::Es => "es",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Lang> {
+        Lang::ALL.into_iter().find(|l| l.code() == code)
+    }
+
+    /// The language a locale name such as `es_ES.UTF-8` or `en_US` is in, if Myne has one.
+    fn from_locale(locale: &str) -> Option<Lang> {
+        Lang::from_code(locale.split(['_', '.', '@']).next().unwrap_or(""))
+    }
+
+    /// The language the environment asks for: `LC_ALL`, then `LC_MESSAGES`, then `LANG`, the first
+    /// that is set. English when none names a language Myne has.
+    // ponytail: environment variables only; Windows and macOS do not set them. A crate that reads
+    // the system's locale fixes that when someone needs it.
+    pub fn from_env(var: impl Fn(&str) -> Option<String>) -> Lang {
+        ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .into_iter()
+            .find_map(|name| var(name).filter(|v| !v.is_empty()))
+            .and_then(|locale| Lang::from_locale(&locale))
+            .unwrap_or(Lang::En)
+    }
+
+    /// The language the config asks for: its code, or the system's when it is empty or unknown.
+    pub fn configured(code: &str) -> Lang {
+        Lang::from_code(code).unwrap_or_else(|| Lang::from_env(|n| std::env::var(n).ok()))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Untitled,
+    Open,
+    Save,
+    Compile,
+    Log,
+    ClearLog,
+    Preferences,
+    Back,
+    Language,
+    SystemLanguage,
+    CompileOnSave,
+    CompileCommand,
+    Preprocessors,
+    Tables,
+    Equations,
+    Diagrams,
+    Bibliography,
+    ShowLogOnError,
+    Compiling,
+    Cancelled,
+    CompiledIn,
+    Counts,
+    FailedKept,
+    NoPdf,
+    ExitCode,
+    Signal,
+    CompilerNotFound,
+    LineIn,
+    OneError,
+    Errors,
+    OneWarning,
+    Warnings,
+    CouldNotRead,
+    CouldNotWrite,
+    PrefsNotSaved,
+    ConfigInvalid,
+    ConfigRead,
+    ConfigCreate,
+    ConfigSerialize,
+    ConfigWrite,
+    EmptyCommand,
+    InvalidCommand,
+    InvalidSource,
+    SpawnFailed,
+    WaitFailed,
+    PutPdf,
+}
+
+#[cfg(test)]
+const ALL_KEYS: &[Key] = &[Key::Untitled, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
+
+pub fn text(lang: Lang, key: Key) -> &'static str {
+    match (key, lang) {
+        (Key::Untitled, Lang::En) => "Untitled",
+        (Key::Untitled, Lang::Es) => "Sin título",
+        (Key::Open, Lang::En) => "Open",
+        (Key::Open, Lang::Es) => "Abrir",
+        (Key::Save, Lang::En) => "Save",
+        (Key::Save, Lang::Es) => "Guardar",
+        (Key::Compile, Lang::En) => "Compile",
+        (Key::Compile, Lang::Es) => "Compilar",
+        (Key::Log, Lang::En) => "Log",
+        (Key::Log, Lang::Es) => "Registro",
+        (Key::ClearLog, Lang::En) => "Clear",
+        (Key::ClearLog, Lang::Es) => "Limpiar",
+        (Key::Preferences, Lang::En) => "Preferences",
+        (Key::Preferences, Lang::Es) => "Preferencias",
+        (Key::Back, Lang::En) => "Back",
+        (Key::Back, Lang::Es) => "Volver",
+        (Key::Language, Lang::En) => "Language",
+        (Key::Language, Lang::Es) => "Idioma",
+        (Key::SystemLanguage, Lang::En) => "System language",
+        (Key::SystemLanguage, Lang::Es) => "Idioma del sistema",
+        (Key::CompileOnSave, Lang::En) => "Compile on save",
+        (Key::CompileOnSave, Lang::Es) => "Compilar al guardar",
+        (Key::CompileCommand, Lang::En) => "Command",
+        (Key::CompileCommand, Lang::Es) => "Comando",
+        (Key::Preprocessors, Lang::En) => "Preprocessors",
+        (Key::Preprocessors, Lang::Es) => "Preprocesadores",
+        (Key::Tables, Lang::En) => "Tables (tbl, option -t)",
+        (Key::Tables, Lang::Es) => "Tablas (tbl, opción -t)",
+        (Key::Equations, Lang::En) => "Equations (eqn, option -e)",
+        (Key::Equations, Lang::Es) => "Ecuaciones (eqn, opción -e)",
+        (Key::Diagrams, Lang::En) => "Images and diagrams (pic, option -p)",
+        (Key::Diagrams, Lang::Es) => "Imágenes y diagramas (pic, opción -p)",
+        (Key::Bibliography, Lang::En) => "Bibliography (refer, option -R)",
+        (Key::Bibliography, Lang::Es) => "Bibliografía (refer, opción -R)",
+        (Key::ShowLogOnError, Lang::En) => "Show the log on errors",
+        (Key::ShowLogOnError, Lang::Es) => "Mostrar el registro al haber errores",
+        (Key::Compiling, Lang::En) => "Compiling {name}",
+        (Key::Compiling, Lang::Es) => "Compilando {name}",
+        (Key::Cancelled, Lang::En) => "Previous compilation cancelled",
+        (Key::Cancelled, Lang::Es) => "Compilación anterior cancelada",
+        (Key::CompiledIn, Lang::En) => "PDF generated in {seconds} s",
+        (Key::CompiledIn, Lang::Es) => "PDF generado en {seconds} s",
+        (Key::Counts, Lang::En) => "{errors}, {warnings}",
+        (Key::Counts, Lang::Es) => "{errors}, {warnings}",
+        (Key::FailedKept, Lang::En) => "Compilation failed; the previous PDF is kept",
+        (Key::FailedKept, Lang::Es) => "La compilación falló; se conserva el PDF anterior",
+        (Key::NoPdf, Lang::En) => "{counts}; pdfmom did not produce a PDF",
+        (Key::NoPdf, Lang::Es) => "{counts}; pdfmom no generó ningún PDF",
+        (Key::ExitCode, Lang::En) => "{counts}; pdfmom exited with code {code}",
+        (Key::ExitCode, Lang::Es) => "{counts}; pdfmom terminó con código {code}",
+        (Key::Signal, Lang::En) => "{counts}; pdfmom was terminated by a signal",
+        (Key::Signal, Lang::Es) => "{counts}; pdfmom terminó por una señal",
+        (Key::CompilerNotFound, Lang::En) => "Could not find “{program}”. Install groff to be able to compile.",
+        (Key::CompilerNotFound, Lang::Es) => "No se encontró «{program}». Instala groff para poder compilar.",
+        (Key::LineIn, Lang::En) => "{prog} · line {line}",
+        (Key::LineIn, Lang::Es) => "{prog} · línea {line}",
+        (Key::OneError, Lang::En) => "1 error",
+        (Key::OneError, Lang::Es) => "1 error",
+        (Key::Errors, Lang::En) => "{n} errors",
+        (Key::Errors, Lang::Es) => "{n} errores",
+        (Key::OneWarning, Lang::En) => "1 warning",
+        (Key::OneWarning, Lang::Es) => "1 aviso",
+        (Key::Warnings, Lang::En) => "{n} warnings",
+        (Key::Warnings, Lang::Es) => "{n} avisos",
+        (Key::CouldNotRead, Lang::En) => "could not read {path}: {error}",
+        (Key::CouldNotRead, Lang::Es) => "no se pudo leer {path}: {error}",
+        (Key::CouldNotWrite, Lang::En) => "could not write {path}: {error}",
+        (Key::CouldNotWrite, Lang::Es) => "no se pudo escribir {path}: {error}",
+        (Key::PrefsNotSaved, Lang::En) => "Could not save the preferences: {error}",
+        (Key::PrefsNotSaved, Lang::Es) => "No se pudieron guardar las preferencias: {error}",
+        (Key::ConfigInvalid, Lang::En) => "{path} is not valid",
+        (Key::ConfigInvalid, Lang::Es) => "{path} no es válido",
+        (Key::ConfigRead, Lang::En) => "could not read {path}",
+        (Key::ConfigRead, Lang::Es) => "no se pudo leer {path}",
+        (Key::ConfigCreate, Lang::En) => "could not create {path}",
+        (Key::ConfigCreate, Lang::Es) => "no se pudo crear {path}",
+        (Key::ConfigSerialize, Lang::En) => "could not serialize the configuration",
+        (Key::ConfigSerialize, Lang::Es) => "no se pudo serializar la configuración",
+        (Key::ConfigWrite, Lang::En) => "could not write {path}",
+        (Key::ConfigWrite, Lang::Es) => "no se pudo escribir {path}",
+        (Key::EmptyCommand, Lang::En) => "the compile command is empty",
+        (Key::EmptyCommand, Lang::Es) => "el comando de compilación está vacío",
+        (Key::InvalidCommand, Lang::En) => "the compile command is not valid: {error}",
+        (Key::InvalidCommand, Lang::Es) => "el comando de compilación no es válido: {error}",
+        (Key::InvalidSource, Lang::En) => "the document path is not valid: {path}",
+        (Key::InvalidSource, Lang::Es) => "la ruta del documento no es válida: {path}",
+        (Key::SpawnFailed, Lang::En) => "could not run the compiler: {error}",
+        (Key::SpawnFailed, Lang::Es) => "no se pudo ejecutar el compilador: {error}",
+        (Key::WaitFailed, Lang::En) => "error while waiting for the compiler: {error}",
+        (Key::WaitFailed, Lang::Es) => "error al esperar al compilador: {error}",
+        (Key::PutPdf, Lang::En) => "could not put the PDF in place: {error}",
+        (Key::PutPdf, Lang::Es) => "no se pudo colocar el PDF: {error}",
+    }
+}
+
+static CURRENT: AtomicU8 = AtomicU8::new(0);
+
+pub fn set(lang: Lang) {
+    CURRENT.store(lang as u8, Ordering::Relaxed);
+}
+
+pub fn lang() -> Lang {
+    if CURRENT.load(Ordering::Relaxed) == Lang::Es as u8 { Lang::Es } else { Lang::En }
+}
+
+/// The text of `key` in the current language.
+pub fn t(key: Key) -> &'static str {
+    text(lang(), key)
+}
+
+/// The text of `key` with each `{name}` replaced.
+pub fn fill(key: Key, values: &[(&str, &str)]) -> String {
+    values
+        .iter()
+        .fold(t(key).to_owned(), |text, (name, value)| text.replace(&format!("{{{name}}}"), value))
+}
+
+/// "1 error" or "3 errors".
+pub fn errors(n: usize) -> String {
+    if n == 1 { t(Key::OneError).to_owned() } else { fill(Key::Errors, &[("n", &n.to_string())]) }
+}
+
+/// "1 warning" or "3 warnings".
+pub fn warnings(n: usize) -> String {
+    if n == 1 { t(Key::OneWarning).to_owned() } else { fill(Key::Warnings, &[("n", &n.to_string())]) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn placeholders(text: &str) -> Vec<&str> {
+        let mut found: Vec<&str> = text.split('{').skip(1).filter_map(|s| s.split('}').next()).collect();
+        found.sort_unstable();
+        found
+    }
+
+    #[test]
+    fn every_text_exists_and_both_languages_use_the_same_placeholders() {
+        for &key in ALL_KEYS {
+            let (en, es) = (text(Lang::En, key), text(Lang::Es, key));
+            assert!(!en.is_empty() && !es.is_empty(), "{key:?}");
+            assert_eq!(placeholders(en), placeholders(es), "{key:?}");
+        }
+    }
+
+    #[test]
+    fn the_environment_picks_a_language() {
+        let env = |value: &'static str| move |name: &str| (name == "LANG").then(|| value.to_owned());
+        assert_eq!(Lang::from_env(env("es_MX.UTF-8")), Lang::Es);
+        assert_eq!(Lang::from_env(env("fr_FR")), Lang::En);
+        assert_eq!(Lang::from_env(|_| None), Lang::En);
+        // LC_ALL wins over LANG
+        let both = |name: &str| Some(if name == "LC_ALL" { "es_ES" } else { "en_US" }.to_owned());
+        assert_eq!(Lang::from_env(both), Lang::Es);
+    }
+
+    #[test]
+    fn config_code_wins_and_filling_replaces_every_name() {
+        assert_eq!(Lang::configured("es"), Lang::Es);
+        assert_eq!(Lang::configured("en"), Lang::En);
+        set(Lang::En);
+        assert_eq!(
+            fill(Key::CouldNotRead, &[("path", "a.mom"), ("error", "denied")]),
+            "could not read a.mom: denied"
+        );
+        assert_eq!(errors(1), "1 error");
+        assert_eq!(warnings(3), "3 warnings");
+    }
+}

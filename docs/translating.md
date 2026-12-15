@@ -1,41 +1,29 @@
 # Translating
 
-Myne uses gettext with one domain, `myne`. The strings in the code and in the
-Blueprint files are written in English; translations live in `po/`, one `.po`
-file per language, listed in `po/LINGUAS`. Spanish is the first one.
+Myne has its own small translation table in `src/i18n.rs`: English and Spanish.
+Every text of the interface is a `Key`, and `text(lang, key)` has one line per
+key and language, so a text missing in a language does not compile.
 
-## Adding or updating a translation
+## Adding a language
 
-```sh
-po/i18n.sh update                              # refresh po/myne.pot and every .po
-msginit -l fr -i po/myne.pot -o po/fr.po       # start a new language
-echo fr >> po/LINGUAS
-po/i18n.sh install                             # compile into ~/.local/share/locale
-LANGUAGE=fr cargo run --release                # try it
-```
+1. Add the language to `Lang` and to `Lang::ALL`, with its `name` (written in
+   itself) and its `code`.
+2. The compiler then points at every `(Key, Lang)` pair that has no text. Write
+   them.
+3. `cargo test` checks that every language uses the same `{placeholders}` as
+   English.
 
-Myne takes the translations from the first XDG data directory that has them,
-so `~/.local/share/locale` wins over the system one during development.
+## Adding a text
 
-Messages with `{name}` get a value at runtime; keep the placeholder as it is in
-the translation. Plurals use `msgid_plural`. `msgfmt --check`, run by
-`po/i18n.sh install`, rejects a plural form that is missing.
+Add a variant to `Key` and its lines to `text`. Show it with `i18n::t(Key::X)`,
+or `i18n::fill(Key::X, &[("name", value)])` when it has `{name}` placeholders;
+keep the placeholders as they are in every language. Never write a
+user-visible string anywhere else.
 
-A new language also goes in `LANGUAGES` in `src/preferences.rs` and in the
-`StringList` of the language row in `data/ui/preferences-dialog.blp`, in the
-same order and named in itself.
+Messages that groff itself writes are not translated.
 
-## Marking strings
+## Which language is used
 
-- **Rust:** wrap the text in `gettext("...")`, or `ngettext` for plurals. Put
-  values in with `.replace("{name}", value)`. Explain a placeholder in a
-  `// TRANSLATORS:` comment on the line before. xgettext does not look inside
-  `glib::clone!`, so translatable text must sit outside that macro.
-- **Blueprint:** `_("...")`, as usual.
-- **New file with strings:** add it to `po/POTFILES`.
-- Messages that groff itself writes are not translated.
-
-## Desktop file
-
-`data/dev.calmecac.Myne.desktop` carries its own `[es]` entries; it is not
-extracted into the template.
+The `language` setting (`en`, `es`, or empty to follow the system) decides. The
+system's language comes from `LC_ALL`, `LC_MESSAGES` or `LANG`, so on Windows
+and macOS it is English until the preference is set.

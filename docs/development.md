@@ -60,9 +60,9 @@ cargo fmt --check
   `// SPDX-License-Identifier: GPL-3.0-or-later`, or the equivalent comment for
   its format.
 - **Code, identifiers, commits and documentation are in English.** So are the
-  interface strings in the code, which gettext translates; see
+  interface strings in the code, which `src/i18n.rs` translates; see
   [translating.md](translating.md). Never write a user-visible string without
-  `gettext`.
+  a `Key` in `src/i18n.rs`.
 
 ## Where things live
 

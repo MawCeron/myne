@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use anyhow::Context;
-use gettextrs::gettext;
+use crate::i18n::{self, Key};
 use serde::{Deserialize, Serialize};
 
 use crate::compiler::CompileOptions;
@@ -55,8 +55,7 @@ impl Config {
                     Self::default(),
                     Some(
                         anyhow::Error::new(err).context(
-                            gettext("{path} is not valid")
-                                .replace("{path}", &path.display().to_string()),
+                            i18n::fill(Key::ConfigInvalid, &[("path", &path.display().to_string())]),
                         ),
                     ),
                 ),
@@ -65,7 +64,7 @@ impl Config {
             Err(err) => (
                 Self::default(),
                 Some(anyhow::Error::new(err).context(
-                    gettext("could not read {path}").replace("{path}", &path.display().to_string()),
+                    i18n::fill(Key::ConfigRead, &[("path", &path.display().to_string())]),
                 )),
             ),
         }
@@ -77,17 +76,17 @@ impl Config {
         let path = Self::path();
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir).with_context(|| {
-                gettext("could not create {path}").replace("{path}", &dir.display().to_string())
+                i18n::fill(Key::ConfigCreate, &[("path", &dir.display().to_string())])
             })?;
         }
         let text = toml::to_string_pretty(self)
-            .context(gettext("could not serialize the configuration"))?;
+            .context(i18n::t(Key::ConfigSerialize))?;
         let tmp = path.with_extension("toml.tmp");
         fs::write(&tmp, text).with_context(|| {
-            gettext("could not write {path}").replace("{path}", &tmp.display().to_string())
+            i18n::fill(Key::ConfigWrite, &[("path", &tmp.display().to_string())])
         })?;
         fs::rename(&tmp, &path).with_context(|| {
-            gettext("could not write {path}").replace("{path}", &path.display().to_string())
+            i18n::fill(Key::ConfigWrite, &[("path", &path.display().to_string())])
         })?;
         Ok(())
     }
