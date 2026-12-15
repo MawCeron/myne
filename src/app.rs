@@ -33,6 +33,8 @@ pub struct App {
     active: usize,
     next_id: u64,
     panes: pane_grid::State<Pane>,
+    /// The panes over the log: the divider between them sets how tall the log is.
+    outer: pane_grid::State<Outer>,
     mode: Mode,
     config: Config,
     screen: Screen,
@@ -48,6 +50,12 @@ pub struct App {
 enum Pane {
     Editor,
     Preview,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Outer {
+    Panes,
+    Log,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +95,7 @@ pub enum Message {
     ShowPreferences,
     Preferences(preferences::Message),
     Resized(pane_grid::ResizeEvent),
+    LogResized(pane_grid::ResizeEvent),
     Window(f32),
 }
 
@@ -107,6 +116,12 @@ impl App {
                 ratio: 0.5,
                 a: Box::new(pane_grid::Configuration::Pane(Pane::Editor)),
                 b: Box::new(pane_grid::Configuration::Pane(Pane::Preview)),
+            }),
+            outer: pane_grid::State::with_configuration(pane_grid::Configuration::Split {
+                axis: pane_grid::Axis::Horizontal,
+                ratio: 0.7,
+                a: Box::new(pane_grid::Configuration::Pane(Outer::Panes)),
+                b: Box::new(pane_grid::Configuration::Pane(Outer::Log)),
             }),
             mode: Mode::None,
             config,
@@ -295,6 +310,7 @@ impl App {
                 self.panes.resize(event.split, self.ratio);
                 return self.fit_previews();
             }
+            Message::LogResized(event) => self.outer.resize(event.split, event.ratio.clamp(0.2, 0.9)),
             Message::Window(width) => {
                 self.window_width = width;
                 return self.fit_previews();
@@ -389,23 +405,23 @@ impl App {
         })
         .spacing(1)
         .on_resize(8, Message::Resized)
-        .style(move |_| pane_grid::Style {
-            hovered_region: pane_grid::Highlight { background: p.hover.into(), border: iced::Border::default() },
-            picked_split: pane_grid::Line { color: p.dim, width: 2.0 },
-            hovered_split: pane_grid::Line { color: p.dim, width: 2.0 },
-        });
-        // the one-pixel gap between the panes shows this background: it is the divider
-        let border = p.border;
-        page = page.push(
-            container(panes)
-                .width(Fill)
-                .height(Fill)
-                .style(move |_| container::Style { background: Some(border.into()), ..Default::default() }),
-        );
-        if doc.log.is_visible() {
-            page = page.push(doc.log.view(&p).map(Message::Log));
+        .style(split_style(p));
+        let panes = divided(panes, p);
+        if !doc.log.is_visible() {
+            return page.push(panes).height(Fill).into();
         }
-        page.height(Fill).into()
+        // the panes and the log share the height; the divider between them moves
+        let above = std::cell::Cell::new(Some(panes));
+        let both = PaneGrid::new(&self.outer, |_, pane, _| {
+            pane_grid::Content::new(match pane {
+                Outer::Panes => above.take().unwrap_or_else(|| Space::new().into()),
+                Outer::Log => doc.log.view(&p).map(Message::Log),
+            })
+        })
+        .spacing(1)
+        .on_resize(8, Message::LogResized)
+        .style(split_style(p));
+        page.push(divided(both, p)).height(Fill).into()
     }
 
     /// One flat tab per document, and a `+` to start another.
@@ -493,6 +509,25 @@ impl App {
             self.doc_mut().say(text, true);
         }
     }
+}
+
+/// The look of the dividers of a pane grid.
+fn split_style(p: Palette) -> impl Fn(&iced::Theme) -> pane_grid::Style {
+    move |_| pane_grid::Style {
+        hovered_region: pane_grid::Highlight { background: p.hover.into(), border: iced::Border::default() },
+        picked_split: pane_grid::Line { color: p.dim, width: 2.0 },
+        hovered_split: pane_grid::Line { color: p.dim, width: 2.0 },
+    }
+}
+
+/// A pane grid on the colour of the borders: the one-pixel gap between its panes shows it as a divider.
+fn divided<'a>(grid: PaneGrid<'a, Message>, p: Palette) -> Element<'a, Message> {
+    let border = p.border;
+    container(grid)
+        .width(Fill)
+        .height(Fill)
+        .style(move |_| container::Style { background: Some(border.into()), ..Default::default() })
+        .into()
 }
 
 /// The message a key combination stands for, if any.

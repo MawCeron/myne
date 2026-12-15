@@ -2,13 +2,11 @@
 //! The compilation log: what pdfmom said, one row per message, with the latest at the bottom.
 
 use iced::widget::{button, column, container, row, scrollable, text, Space};
-use iced::{Element, Fill, Length};
+use iced::{Element, Fill};
 
 use crate::compiler::{Diagnostic, Severity};
 use crate::i18n::{self, Key};
 use crate::theme::{self, Palette};
-
-const HEIGHT: f32 = 180.0;
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -84,11 +82,13 @@ impl Log {
         .padding(iced::Padding { left: 12.0, right: 2.0, ..iced::Padding::ZERO })
         .height(28)
         .align_y(iced::Center);
-        container(column![top, scrollable(rows).anchor_bottom().width(Fill).height(Fill)])
-            .height(Length::Fixed(HEIGHT))
+        // the header is a bar of its own, over a body in the colour of the page
+        let header = container(top).width(Fill).style(theme::bar(p));
+        let body = container(scrollable(rows).anchor_bottom().width(Fill).height(Fill))
             .width(Fill)
-            .style(theme::bar(p))
-            .into()
+            .height(Fill)
+            .style(move |_| container::Style { background: Some(p.bg.into()), ..container::Style::default() });
+        column![header, body].width(Fill).height(Fill).into()
     }
 
     /// Messages from groff's own macro files say `file:line` of those files, not of the document.
