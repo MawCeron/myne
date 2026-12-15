@@ -2,11 +2,15 @@
 //! Myne: editor for groff documents written with the mom macros.
 
 mod app;
+mod code_view;
 // ponytail: not wired to the window yet (compile comes with the log panel).
 #[allow(dead_code)]
 mod compiler;
 #[allow(dead_code)]
 mod config;
+mod editor;
+mod syntax;
+mod theme;
 
 use iced::window;
 
@@ -50,6 +54,9 @@ fn main() -> iced::Result {
     let path = std::env::args_os().nth(1).map(Into::into);
     iced::application(move || app::App::new(path.clone()), app::App::update, app::App::view)
         .title(app::App::title)
+        .theme(app::App::theme)
+        .subscription(app::App::subscription)
+        .font(include_bytes!("../assets/fonts/FiraCode-Regular.ttf").as_slice())
         .window(window::Settings {
             size: iced::Size::new(960.0, 640.0),
             min_size: Some(iced::Size::new(480.0, 320.0)),
