@@ -22,6 +22,8 @@ const GAP: f32 = 12.0;
 const IN_FLIGHT: usize = 2;
 /// Rendered pages kept; the rest is dropped, farthest from the view first.
 const KEEP: usize = 8;
+/// Width of the scroll bar, which the view loses to it.
+const SCROLLBAR: f32 = 10.0;
 const ZOOM_MIN: f32 = 0.25;
 const ZOOM_MAX: f32 = 4.0;
 /// How long the zoom must rest before the pages are drawn again at the new size.
@@ -40,8 +42,11 @@ pub struct Preview {
     /// Changes with the document and with `drawn_zoom`; results of an older one are dropped.
     generation: u64,
     zoom_tick: u64,
-    /// Scroll offset and height of the view.
+    /// Scroll offset and height of the view, and its width.
     view: (f32, f32),
+    view_width: f32,
+    /// The zoom follows the width of the view, so a page always fills it.
+    fit: bool,
     error: Option<String>,
 }
 
@@ -55,10 +60,11 @@ struct Rendered {
 pub enum Message {
     Sizes(u64, Result<Vec<(f32, f32)>, String>),
     Drawn { generation: u64, page: usize, result: Result<(u32, u32, Vec<u8>), String> },
-    Scrolled { y: f32, height: f32 },
+    Scrolled { y: f32, height: f32, width: f32 },
     ZoomIn,
     ZoomOut,
-    ZoomReset,
+    /// Zoom so the widest page fills the view, and keep doing so as the view changes.
+    ZoomFit,
     ZoomSettled(u64),
 }
 
@@ -74,6 +80,8 @@ impl Preview {
             generation: 0,
             zoom_tick: 0,
             view: (0.0, 800.0),
+            view_width: 0.0,
+            fit: true,
             error: None,
         }
     }
@@ -100,7 +108,7 @@ impl Preview {
                 self.sizes = sizes;
                 let count = self.sizes.len();
                 self.pages.retain(|r| r.page < count);
-                self.request()
+                Task::batch([self.apply_fit(), self.request()])
             }
             Message::Sizes(_, Err(error)) => {
                 self.error = Some(error);
@@ -123,13 +131,24 @@ impl Preview {
                 }
                 self.request()
             }
-            Message::Scrolled { y, height } => {
+            Message::Scrolled { y, height, width } => {
                 self.view = (y, height);
-                self.request()
+                let resized = std::mem::replace(&mut self.view_width, width) != width;
+                let fit = if resized { self.apply_fit() } else { Task::none() };
+                Task::batch([fit, self.request()])
             }
-            Message::ZoomIn => self.set_zoom(self.zoom * 1.25),
-            Message::ZoomOut => self.set_zoom(self.zoom / 1.25),
-            Message::ZoomReset => self.set_zoom(1.0),
+            Message::ZoomIn => {
+                self.fit = false;
+                self.set_zoom(self.zoom * 1.25)
+            }
+            Message::ZoomOut => {
+                self.fit = false;
+                self.set_zoom(self.zoom / 1.25)
+            }
+            Message::ZoomFit => {
+                self.fit = true;
+                self.apply_fit()
+            }
             Message::ZoomSettled(tick) if tick == self.zoom_tick && self.zoom != self.drawn_zoom => {
                 self.drawn_zoom = self.zoom;
                 self.generation += 1;
@@ -148,7 +167,7 @@ impl Preview {
         if self.sizes.is_empty() {
             return container(text("")).width(Fill).height(Fill).into();
         }
-        let mut pages = column![].spacing(GAP).padding(GAP);
+        let mut pages = column![].spacing(GAP).padding(GAP).align_x(iced::Center);
         for (i, &(w, h)) in self.sizes.iter().enumerate() {
             let (w, h) = (w * pdf::PX_PER_POINT * self.zoom, h * pdf::PX_PER_POINT * self.zoom);
             let paper = container(match self.pages.iter().find(|r| r.page == i) {
@@ -160,18 +179,40 @@ impl Preview {
             .style(|_| container::Style { background: Some(Color::WHITE.into()), ..Default::default() });
             pages = pages.push(paper);
         }
+        // as wide as the view at least, so pages narrower than it sit in the middle
+        let widest = self.sizes.iter().map(|&(w, _)| w).fold(0.0, f32::max) * pdf::PX_PER_POINT * self.zoom;
+        let pages = container(pages).center_x((widest + 2.0 * GAP).max(self.view_width));
         container(
             scrollable(pages)
                 .direction(scrollable::Direction::Both {
                     vertical: scrollable::Scrollbar::new(),
                     horizontal: scrollable::Scrollbar::new(),
                 })
-                .on_scroll(|v| Message::Scrolled { y: v.absolute_offset().y, height: v.bounds().height })
+                .on_scroll(|v| Message::Scrolled {
+                    y: v.absolute_offset().y,
+                    height: v.bounds().height,
+                    width: v.bounds().width,
+                })
                 .width(Fill)
                 .height(Fill),
         )
         .style(move |_| container::Style { background: Some(p.surface.into()), ..Default::default() })
         .into()
+    }
+
+    /// The zoom at which the widest page fills the view (never more than 100 %), if the view and the
+    /// pages are known.
+    fn fit_zoom(&self) -> Option<f32> {
+        let widest = self.sizes.iter().map(|&(w, _)| w).fold(0.0, f32::max) * pdf::PX_PER_POINT;
+        let room = self.view_width - 2.0 * GAP - SCROLLBAR;
+        (widest > 0.0 && room > 0.0).then(|| (room / widest).clamp(ZOOM_MIN, 1.0))
+    }
+
+    fn apply_fit(&mut self) -> Task<Message> {
+        match self.fit_zoom() {
+            Some(zoom) if self.fit && (zoom - self.zoom).abs() > 0.002 => self.set_zoom(zoom),
+            _ => Task::none(),
+        }
     }
 
     fn set_zoom(&mut self, zoom: f32) -> Task<Message> {
@@ -295,6 +336,19 @@ mod tests {
         assert_eq!(farthest(&[5, 7, 1, 6, 10], &near), Some(2));
         assert_eq!(farthest(&[5, 7, 6, 12, 2], &near), Some(3));
         assert_eq!(farthest(&[], &near), None);
+    }
+
+    #[test]
+    fn fit_fills_the_view_but_never_enlarges_a_page() {
+        let mut p = Preview::new();
+        assert_eq!(p.fit_zoom(), None, "nothing is known yet");
+        p.sizes = vec![(612.0, 792.0), (500.0, 700.0)];
+        p.view_width = 500.0;
+        let fit = p.fit_zoom().unwrap();
+        // the widest page, 816 px at 100 %, has 500 - 2 * GAP - SCROLLBAR to fit in
+        assert!((fit - (500.0 - 2.0 * GAP - SCROLLBAR) / 816.0).abs() < 1e-4);
+        p.view_width = 3000.0;
+        assert_eq!(p.fit_zoom(), Some(1.0));
     }
 
     #[test]

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The preferences screen: what the config file holds, edited in place.
 
-use iced::widget::{button, checkbox, column, container, pick_list, row, text, text_input};
-use iced::{Element, Fill};
+use iced::widget::{button, checkbox, column, container, pick_list, text, text_input};
+use iced::{Center, Element, Fill};
 
 use crate::config::Config;
 use crate::i18n::{self, Key, Lang};
+use crate::theme::{self, Palette};
 
 /// A language in the list: one of Myne's, or "follow the system".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,13 +46,28 @@ pub fn apply(config: &mut Config, message: Message) {
     }
 }
 
-pub fn view(config: &Config) -> Element<'_, Message> {
+pub fn view<'a>(config: &'a Config, p: &Palette) -> Element<'a, Message> {
+    let p = *p;
     let languages: Vec<Choice> =
         std::iter::once(Choice(None)).chain(Lang::ALL.into_iter().map(|l| Choice(Some(l)))).collect();
     let selected = Choice(Lang::from_code(&config.language));
-    let heading = |key| text(i18n::t(key)).size(15);
+    let heading = |key| text(i18n::t(key)).size(13).color(p.dim);
+    let top = container(
+        iced::widget::row![
+            button(text(format!("←  {}", i18n::t(Key::Back))).size(13))
+                .padding([0, 10])
+                .on_press(Message::Back)
+                .style(theme::link(p)),
+            text(i18n::t(Key::Preferences)).size(13).color(p.dim),
+        ]
+        .spacing(12)
+        .align_y(Center),
+    )
+    .height(32)
+    .center_y(32)
+    .width(Fill)
+    .style(theme::bar(p));
     let form = column![
-        button(text(i18n::t(Key::Back))).on_press(Message::Back),
         heading(Key::Language),
         pick_list(languages, Some(selected), Message::Language),
         heading(Key::CompileCommand),
@@ -65,9 +81,9 @@ pub fn view(config: &Config) -> Element<'_, Message> {
         heading(Key::Log),
         checkbox(config.show_log_on_error).label(i18n::t(Key::ShowLogOnError)).on_toggle(Message::ShowLogOnError),
     ]
-    .spacing(12)
-    .width(480);
-    container(row![form]).padding(24).width(Fill).height(Fill).into()
+    .spacing(10)
+    .width(420);
+    column![top, container(form).padding(24).width(Fill).height(Fill)].into()
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@ use iced::{Element, Fill, Length};
 
 use crate::compiler::{Diagnostic, Severity};
 use crate::i18n::{self, Key};
-use crate::theme::Palette;
+use crate::theme::{self, Palette};
 
 const HEIGHT: f32 = 180.0;
 
@@ -64,6 +64,7 @@ impl Log {
     }
 
     pub fn view(&self, p: &Palette) -> Element<'_, Message> {
+        let p = *p;
         let dim = p.dim;
         let mut rows = column![].spacing(2).padding([0, 8]);
         for entry in &self.entries {
@@ -79,14 +80,13 @@ impl Log {
         let top = row![
             text(i18n::t(Key::Log)).size(13).color(dim),
             Space::new().width(Fill),
-            button(text(i18n::t(Key::ClearLog)).size(12)).on_press(Message::Clear).style(button::text),
+            button(text(i18n::t(Key::ClearLog)).size(12)).padding([0, 6]).on_press(Message::Clear).style(theme::link(p)),
         ]
         .padding([2, 8]);
-        let surface = p.surface;
         container(column![top, scrollable(rows).anchor_bottom().width(Fill).height(Fill)])
             .height(Length::Fixed(HEIGHT))
             .width(Fill)
-            .style(move |_| container::Style { background: Some(surface.into()), ..Default::default() })
+            .style(theme::bar(p))
             .into()
     }
 

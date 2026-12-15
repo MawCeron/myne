@@ -8,8 +8,9 @@ use std::sync::Arc;
 use iced::futures::channel::mpsc;
 use iced::keyboard::{self, Key as KeyPress, Modifiers};
 use iced::theme::Mode;
+use iced::widget::pane_grid::{self, PaneGrid};
 use iced::widget::{Space, button, column, container, row, scrollable, text};
-use iced::{Element, Fill, Subscription, Task};
+use iced::{Center, Element, Fill, Subscription, Task};
 
 use crate::code_view::document::Position;
 use crate::code_view::{self, Document, Editor};
@@ -22,11 +23,17 @@ use crate::preferences;
 use crate::preview::{self, Preview};
 use crate::theme::{self, Palette};
 
+const BAR_HEIGHT: f32 = 32.0;
+const STATUS_HEIGHT: f32 = 24.0;
+
 pub struct App {
     path: Option<PathBuf>,
     editor: Editor,
     dirty: bool,
     status: String,
+    /// The status is a failure, and shows as one.
+    status_error: bool,
+    panes: pane_grid::State<Pane>,
     mode: Mode,
     config: Config,
     preview: Preview,
@@ -42,6 +49,12 @@ pub struct App {
     compile_after_save: bool,
     /// Scroll offset and size of the text area, `(x, y, width, height)`.
     viewport: (f32, f32, f32, f32),
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Pane {
+    Editor,
+    Preview,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,17 +91,26 @@ pub enum Message {
     ToggleLog,
     ShowPreferences,
     Preferences(preferences::Message),
+    Resized(pane_grid::ResizeEvent),
 }
 
 impl App {
     pub fn new(path: Option<PathBuf>) -> (Self, Task<Message>) {
         let (config, config_error) = Config::load();
         let compiler_found = compiler::find_program(&config.command).is_some();
+        let config_error = config_error.map(|e| format!("{e:#}"));
         let app = Self {
             path: None,
             editor: Editor::new(Document::new()),
             dirty: false,
-            status: config_error.map(|e| format!("{e:#}")).unwrap_or_default(),
+            status_error: config_error.is_some(),
+            status: config_error.unwrap_or_default(),
+            panes: pane_grid::State::with_configuration(pane_grid::Configuration::Split {
+                axis: pane_grid::Axis::Vertical,
+                ratio: 0.5,
+                a: Box::new(pane_grid::Configuration::Pane(Pane::Editor)),
+                b: Box::new(pane_grid::Configuration::Pane(Pane::Preview)),
+            }),
             mode: Mode::None,
             config,
             preview: Preview::new(),
@@ -155,17 +177,18 @@ impl App {
                 self.editor = Editor::new(Document::from_text(&text));
                 self.path = Some(path);
                 self.dirty = false;
-                self.status.clear();
+                self.say(String::new(), false);
                 return iced::widget::operation::scroll_to(
                     editor::scroll_id(),
                     scrollable::AbsoluteOffset { x: Some(0.0), y: Some(0.0) },
                 );
             }
             Message::Loaded(path, Err(error)) => {
-                self.status = i18n::fill(
+                let text = i18n::fill(
                     Key::CouldNotRead,
                     &[("path", &path.display().to_string()), ("error", &error)],
                 );
+                self.say(text, true);
             }
             Message::Save => match self.path.clone() {
                 Some(path) => return self.save_to(path),
@@ -190,7 +213,7 @@ impl App {
                 // The text did not reach the disk: it is still unsaved.
                 self.dirty = true;
                 self.compile_after_save = false;
-                self.status = error;
+                self.say(error, true);
             }
             Message::Compile if !self.compiler_found => {}
             Message::Compile if self.path.is_some() && !self.dirty => return self.compile(),
@@ -211,6 +234,7 @@ impl App {
                 let click = code_view::Action::Click { at, extend: false, upstream: false };
                 return self.update(Message::Edit(click));
             }
+            Message::Resized(event) => self.panes.resize(event.split, event.ratio.clamp(0.2, 0.8)),
             Message::ToggleLog => self.log.set_visible(!self.log.is_visible()),
             Message::ShowPreferences => self.screen = Screen::Preferences,
             Message::Preferences(preferences::Message::Back) => self.screen = Screen::Document,
@@ -221,45 +245,100 @@ impl App {
 
     pub fn view(&self) -> Element<'_, Message> {
         let p = Palette::of(self.mode);
-        let body: Element<'_, Message> = match self.screen {
-            Screen::Preferences => preferences::view(&self.config).map(Message::Preferences),
+        let body = match self.screen {
+            Screen::Preferences => preferences::view(&self.config, &p).map(Message::Preferences),
             Screen::Document => self.document_view(&p),
         };
-        column![body, container(text(&self.status).size(13)).padding(8)].into()
+        column![body, self.status_bar(&p)].into()
     }
 
     fn document_view(&self, p: &Palette) -> Element<'_, Message> {
-        let compile = button(text(i18n::t(Key::Compile))).on_press_maybe(self.compiler_found.then_some(Message::Compile));
-        let toolbar = row![
-            button(text(i18n::t(Key::Open))).on_press(Message::Open),
-            button(text(i18n::t(Key::Save))).on_press(Message::Save),
-            compile,
-            button(text(i18n::t(Key::Log))).on_press(Message::ToggleLog),
-            button(text(i18n::t(Key::Preferences))).on_press(Message::ShowPreferences),
-            Space::new().width(Fill),
-            button(text("−")).on_press(Message::Preview(preview::Message::ZoomOut)),
-            button(text(format!("{}%", self.preview.zoom_percent())))
-                .on_press(Message::Preview(preview::Message::ZoomReset)),
-            button(text("+")).on_press(Message::Preview(preview::Message::ZoomIn)),
-        ]
-        .spacing(8);
-        let mut page = column![container(toolbar).padding(8)];
+        let p = *p;
+        let mut page = column![self.toolbar(&p)];
         if !self.compiler_found {
             let program = shlex::split(&self.config.command).and_then(|a| a.into_iter().next()).unwrap_or_default();
             let notice = i18n::fill(Key::CompilerNotFound, &[("program", &program)]);
-            page = page.push(container(text(notice).size(13).style(text::danger)).padding([0, 8]));
+            page = page.push(container(text(notice).size(13).color(p.error)).padding([6, 12]).width(Fill).style(theme::bar(p)));
         }
+        let panes = PaneGrid::new(&self.panes, |_, pane, _| {
+            pane_grid::Content::new(match pane {
+                Pane::Editor => editor::view(&self.editor, &p, true, true),
+                Pane::Preview => self.preview.view(&p).map(Message::Preview),
+            })
+        })
+        .spacing(1)
+        .on_resize(8, Message::Resized)
+        .style(move |_| pane_grid::Style {
+            hovered_region: pane_grid::Highlight { background: p.hover.into(), border: iced::Border::default() },
+            picked_split: pane_grid::Line { color: p.dim, width: 2.0 },
+            hovered_split: pane_grid::Line { color: p.dim, width: 2.0 },
+        });
+        // the one-pixel gap between the panes shows this background: it is the divider
+        let border = p.border;
         page = page.push(
-            row![
-                container(editor::view(&self.editor, p, true, true)).width(Fill),
-                container(self.preview.view(p).map(Message::Preview)).width(Fill),
-            ]
-            .height(Fill),
+            container(panes)
+                .width(Fill)
+                .height(Fill)
+                .style(move |_| container::Style { background: Some(border.into()), ..Default::default() }),
         );
         if self.log.is_visible() {
-            page = page.push(self.log.view(p).map(Message::Log));
+            page = page.push(self.log.view(&p).map(Message::Log));
         }
         page.height(Fill).into()
+    }
+
+    fn toolbar(&self, p: &Palette) -> Element<'_, Message> {
+        let p = *p;
+        let item = |key: Key, message: Option<Message>| {
+            button(text(i18n::t(key)).size(13)).padding([0, 10]).on_press_maybe(message).style(theme::link(p))
+        };
+        let bar = row![
+            item(Key::Open, Some(Message::Open)),
+            item(Key::Save, Some(Message::Save)),
+            item(Key::SaveAs, Some(Message::SaveAs)),
+            theme::separator(p),
+            item(Key::Compile, self.compiler_found.then_some(Message::Compile)),
+            item(Key::Log, Some(Message::ToggleLog)),
+            Space::new().width(Fill),
+            item(Key::Preferences, Some(Message::ShowPreferences)),
+        ]
+        .spacing(2)
+        .align_y(Center);
+        container(bar).height(BAR_HEIGHT).center_y(BAR_HEIGHT).width(Fill).style(theme::bar(p)).into()
+    }
+
+    fn status_bar(&self, p: &Palette) -> Element<'_, Message> {
+        let p = *p;
+        let zoom = |label: String, message: preview::Message| {
+            button(text(label).size(13)).padding([0, 6]).on_press(Message::Preview(message)).style(theme::link(p))
+        };
+        let (line, column) = self.cursor_position();
+        let bar = row![
+            text(&self.status).size(13).color(if self.status_error { p.error } else { p.dim }),
+            Space::new().width(Fill),
+            text(format!("Ln {line}, Col {column}")).size(13).color(p.dim),
+            theme::separator(p),
+            zoom("−".into(), preview::Message::ZoomOut),
+            zoom(format!("{}%", self.preview.zoom_percent()), preview::Message::ZoomFit),
+            zoom("+".into(), preview::Message::ZoomIn),
+        ]
+        .spacing(10)
+        .align_y(Center)
+        .padding([0, 12]);
+        container(bar).height(STATUS_HEIGHT).center_y(STATUS_HEIGHT).width(Fill).style(theme::bar(p)).into()
+    }
+
+    /// The cursor's line and column as a person counts them, from 1; the column counts characters.
+    fn cursor_position(&self) -> (usize, usize) {
+        use unicode_segmentation::UnicodeSegmentation;
+        let at = self.editor.cursor();
+        let before = self.editor.document().line(at.line).map_or("", |l| &l[..at.col]);
+        (at.line + 1, before.graphemes(true).count() + 1)
+    }
+
+    fn say(&mut self, text: String, error: bool) {
+        self.status = text;
+        self.status_error = error;
     }
 
     /// Scrolls so the cursor is on screen, in both directions.
@@ -279,9 +358,10 @@ impl App {
         preferences::apply(&mut self.config, change);
         i18n::set(Lang::configured(&self.config.language));
         self.compiler_found = compiler::find_program(&self.config.command).is_some();
-        self.status.clear();
+        self.say(String::new(), false);
         if let Err(error) = self.config.save() {
-            self.status = i18n::fill(Key::PrefsNotSaved, &[("error", &format!("{error:#}"))]);
+            let text = i18n::fill(Key::PrefsNotSaved, &[("error", &format!("{error:#}"))]);
+            self.say(text, true);
         }
     }
 
@@ -299,7 +379,7 @@ impl App {
         let name = source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let title = i18n::fill(Key::Compiling, &[("name", &name)]);
         self.log.begin(title.clone(), name);
-        self.status = title;
+        self.say(title, false);
 
         // pdfmom runs on a thread of its own and reports each line as it comes.
         let request = CompileRequest { source, options: self.config.compile_options() };
@@ -318,7 +398,7 @@ impl App {
             Ok(Outcome::Finished(report)) => report,
             Ok(Outcome::Cancelled) => return Task::none(),
             Err(error) => {
-                self.status = error.to_string();
+                self.say(error.to_string(), true);
                 self.log.note(Severity::Error, self.status.clone());
                 self.log.set_visible(self.log.is_visible() || self.config.show_log_on_error);
                 return Task::none();
@@ -330,10 +410,11 @@ impl App {
         );
         if report.success {
             let seconds = format!("{:.1}", report.elapsed.as_secs_f64());
-            self.status = format!("{}; {counts}", i18n::fill(Key::CompiledIn, &[("seconds", &seconds)]));
+            let text = format!("{}; {counts}", i18n::fill(Key::CompiledIn, &[("seconds", &seconds)]));
+            self.say(text, false);
             return self.preview.load(report.pdf.clone()).map(Message::Preview);
         }
-        self.status = match report.exit_status {
+        let text = match report.exit_status {
             None => i18n::fill(Key::Signal, &[("counts", &counts)]),
             Some(code) if code != 0 => {
                 i18n::fill(Key::ExitCode, &[("counts", &counts), ("code", &code.to_string())])
@@ -341,6 +422,7 @@ impl App {
             _ if report.errors > 0 => format!("{counts}; {}", i18n::t(Key::FailedKept)),
             _ => i18n::fill(Key::NoPdf, &[("counts", &counts)]),
         };
+        self.say(text, true);
         if self.config.show_log_on_error {
             self.log.set_visible(true);
         }
@@ -354,7 +436,7 @@ impl App {
         let _ = self.editor.document().write_to(&mut bytes);
         self.path = Some(path.clone());
         self.dirty = false;
-        self.status.clear();
+        self.say(String::new(), false);
         Task::perform(
             async move { write_atomic(&path, &bytes).map_err(|e| (path, e)) },
             |result| {
@@ -388,7 +470,7 @@ fn shortcut(key: KeyPress, modifiers: Modifiers) -> Option<Message> {
         (",", false) => Some(Message::ShowPreferences),
         ("+" | "=", _) => Some(Message::Preview(preview::Message::ZoomIn)),
         ("-", _) => Some(Message::Preview(preview::Message::ZoomOut)),
-        ("0", false) => Some(Message::Preview(preview::Message::ZoomReset)),
+        ("0", false) => Some(Message::Preview(preview::Message::ZoomFit)),
         _ => None,
     }
 }
