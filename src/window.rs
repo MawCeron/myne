@@ -4,6 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
@@ -50,7 +51,7 @@ mod imp {
         pub file: RefCell<Option<gio::File>>,
         pub config: RefCell<Config>,
         pub log: RefCell<Option<Rc<LogPanel>>>,
-        pub job: RefCell<Option<Rc<Job>>>,
+        pub job: RefCell<Option<Arc<Job>>>,
         pub generation: Cell<u64>,
         pub compiler_available: Cell<bool>,
         pub banner_title: RefCell<String>,
@@ -570,7 +571,7 @@ impl Window {
         }
         self.cancel_compilation();
         let generation = imp.generation.get();
-        let job = Rc::new(Job::new());
+        let job = Arc::new(Job::new());
         imp.job.replace(Some(job.clone()));
 
         let request = CompileRequest {
@@ -586,15 +587,22 @@ impl Window {
 
         let win = self.downgrade();
         glib::spawn_future_local(async move {
-            let live = win.clone();
-            let result = compiler::run(&request, &job, move |diag| {
-                if let Some(win) = live.upgrade() {
-                    if win.imp().generation.get() == generation {
+            // ponytail: legacy GTK shim, diagnostics are replayed when the run ends
+            // instead of streaming; the iced UI replaces this call site.
+            let (result, diagnostics) = gio::spawn_blocking(move || {
+                let mut diagnostics = Vec::new();
+                let result = compiler::run(&request, &job, |diag| diagnostics.push(diag.clone()));
+                (result, diagnostics)
+            })
+            .await
+            .expect("compiler thread panicked");
+            if let Some(win) = win.upgrade() {
+                if win.imp().generation.get() == generation {
+                    for diag in &diagnostics {
                         log.append_diagnostic(diag);
                     }
                 }
-            })
-            .await;
+            }
             let Some(win) = win.upgrade() else {
                 return;
             };

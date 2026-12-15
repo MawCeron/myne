@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Runs `pdfmom` and parses the diagnostics groff writes to stderr.
 //!
-//! This module only depends on `glib`/`gio` (no GTK), so the parser can be
-//! unit tested without a display.
-
-use std::cell::Cell;
+//! Plain `std`: no GUI toolkit, so the parser can be unit tested without a
+//! display and the module works on Linux, macOS and Windows.
 
 use gettextrs::gettext;
 use std::ffi::{OsStr, OsString};
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-use gio::prelude::*;
 use regex::Regex;
 
 /// How serious a line of `pdfmom` output is.
@@ -160,14 +159,14 @@ pub fn parse_line(line: &str) -> Option<Diagnostic> {
 pub enum CompileError {
     #[error("{}", gettext("the compile command is empty"))]
     EmptyCommand,
-    #[error("{}", gettext("the compile command is not valid: {error}").replace("{error}", &.0.to_string()))]
-    InvalidCommand(glib::Error),
+    #[error("{}", gettext("the compile command is not valid: {error}").replace("{error}", .0))]
+    InvalidCommand(String),
     #[error("{}", gettext("the document path is not valid: {path}").replace("{path}", .0))]
     InvalidSource(String),
     #[error("{}", gettext("could not run the compiler: {error}").replace("{error}", &.0.to_string()))]
-    Spawn(glib::Error),
+    Spawn(std::io::Error),
     #[error("{}", gettext("error while waiting for the compiler: {error}").replace("{error}", &.0.to_string()))]
-    Wait(glib::Error),
+    Wait(std::io::Error),
     #[error("{}", gettext("could not put the PDF in place: {error}").replace("{error}", &.0.to_string()))]
     Io(#[from] std::io::Error),
 }
@@ -192,8 +191,11 @@ pub fn build_argv(
     if options.command.trim().is_empty() {
         return Err(CompileError::EmptyCommand);
     }
-    let mut argv =
-        glib::shell_parse_argv(options.command.as_str()).map_err(CompileError::InvalidCommand)?;
+    let mut argv: Vec<OsString> = shlex::split(&options.command)
+        .ok_or_else(|| CompileError::InvalidCommand("unbalanced quotes".into()))?
+        .into_iter()
+        .map(OsString::from)
+        .collect();
     if argv.is_empty() {
         return Err(CompileError::EmptyCommand);
     }
@@ -220,16 +222,16 @@ pub fn build_argv(
 /// Returns the program of the command line, if it can be found in `PATH`
 /// (or, for a path, if it exists).
 pub fn find_program(command: &str) -> Option<PathBuf> {
-    let argv = glib::shell_parse_argv(command).ok()?;
-    let program = argv.first()?;
-    glib::find_program_in_path(program)
+    let argv = shlex::split(command)?;
+    which::which(argv.first()?).ok()
 }
 
-/// Handle used to cancel a running compilation.
+/// Handle used to cancel a running compilation. Shared between threads.
 #[derive(Debug, Default)]
 pub struct Job {
-    cancelled: Cell<bool>,
-    pgid: Cell<Option<i32>>,
+    cancelled: AtomicBool,
+    /// Process id of `pdfmom`, 0 until it is spawned.
+    pid: AtomicU32,
 }
 
 impl Job {
@@ -237,21 +239,38 @@ impl Job {
         Self::default()
     }
 
-    /// Kills the whole process group (pdfmom, groff, troff, gropdf…).
+    /// Kills `pdfmom` and everything it started (groff, troff, gropdf…).
     pub fn cancel(&self) {
-        self.cancelled.set(true);
-        if let Some(pgid) = self.pgid.get() {
-            // SAFETY: plain syscall; a negative pid targets the process group
-            // created for this compilation in the child setup below.
-            unsafe {
-                libc::kill(-pgid, libc::SIGTERM);
-            }
+        self.cancelled.store(true, Ordering::SeqCst);
+        let pid = self.pid.load(Ordering::SeqCst);
+        if pid != 0 {
+            kill_tree(pid);
         }
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.cancelled.get()
+        self.cancelled.load(Ordering::SeqCst)
     }
+}
+
+#[cfg(unix)]
+fn kill_tree(pid: u32) {
+    // SAFETY: plain syscall; the child was started as leader of its own
+    // process group (`process_group(0)`), so `-pid` is that group.
+    unsafe {
+        libc::kill(-(pid as i32), libc::SIGTERM);
+    }
+}
+
+// ponytail: taskkill ends the tree by walking parent ids; a Job Object would
+// also catch orphans. Switch if a stray groff process ever survives a cancel.
+#[cfg(windows)]
+fn kill_tree(pid: u32) {
+    let _ = Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 #[derive(Debug, Clone)]
@@ -293,13 +312,14 @@ fn temp_path(dir: &Path, stem: &OsStr) -> PathBuf {
 }
 
 /// Compiles `request.source` with `pdfmom`, calling `on_diagnostic` for each
-/// line of stderr as it arrives.
+/// line of stderr as it arrives. Blocks until the process ends: run it on a
+/// worker thread.
 ///
 /// The PDF is written to a temporary file next to the source and renamed over
 /// `<name>.pdf` only if the compilation succeeds, so a failed run keeps the
 /// previous PDF. groff exits with status 0 even after errors, so any error
 /// diagnostic also counts as a failure.
-pub async fn run(
+pub fn run(
     request: &CompileRequest,
     job: &Job,
     mut on_diagnostic: impl FnMut(&Diagnostic),
@@ -319,72 +339,67 @@ pub async fn run(
     }
 
     let argv = build_argv(&request.options, file_name)?;
-    let argv_ref: Vec<&OsStr> = argv.iter().map(OsString::as_os_str).collect();
     let tmp = temp_path(dir, stem);
 
-    let launcher = gio::SubprocessLauncher::new(gio::SubprocessFlags::STDERR_PIPE);
-    launcher.set_cwd(dir);
-    launcher.set_stdout_file_path(Some(&tmp));
-    launcher.set_child_setup(|| {
-        // SAFETY: setpgid is async-signal-safe; it puts pdfmom and all of its
-        // children in a new process group so they can be killed together.
-        unsafe {
-            libc::setpgid(0, 0);
-        }
-    });
+    let mut command = Command::new(&argv[0]);
+    command
+        .args(&argv[1..])
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(std::fs::File::create(&tmp)?))
+        .stderr(Stdio::piped());
+    #[cfg(unix)]
+    {
+        // Own process group, so `Job::cancel` can kill pdfmom and its children.
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
 
-    let process = match launcher.spawn(&argv_ref) {
-        Ok(p) => p,
+    let mut child = match command.spawn() {
+        Ok(c) => c,
         Err(err) => {
             let _ = std::fs::remove_file(&tmp);
             return Err(CompileError::Spawn(err));
         }
     };
-    job.pgid
-        .set(process.identifier().and_then(|id| id.parse().ok()));
+    job.pid.store(child.id(), Ordering::SeqCst);
     if job.is_cancelled() {
         job.cancel();
     }
 
     let mut errors = 0;
     let mut warnings = 0;
-    if let Some(stderr) = process.stderr_pipe() {
-        let reader = gio::DataInputStream::new(&stderr);
-        loop {
-            match reader.read_line_utf8_future(glib::Priority::DEFAULT).await {
-                Ok(Some(line)) => {
-                    if let Some(diag) = parse_line(&line) {
-                        match diag.severity {
-                            Severity::Error => errors += 1,
-                            Severity::Warning => warnings += 1,
-                            Severity::Info => {}
-                        }
-                        on_diagnostic(&diag);
-                    }
+    if let Some(stderr) = child.stderr.take() {
+        // Bytes, not `lines()`: a stray non-UTF-8 byte must not stop the
+        // reading, or the child could block on a full pipe.
+        for raw in BufReader::new(stderr).split(b'\n') {
+            let Ok(raw) = raw else { break };
+            let line = String::from_utf8_lossy(&raw);
+            if let Some(diag) = parse_line(&line) {
+                match diag.severity {
+                    Severity::Error => errors += 1,
+                    Severity::Warning => warnings += 1,
+                    Severity::Info => {}
                 }
-                Ok(None) => break,
-                Err(err) => {
-                    on_diagnostic(&Diagnostic::info(
-                        &gettext("(unreadable compiler output: {error})")
-                            .replace("{error}", &err.to_string()),
-                    ));
-                    break;
-                }
+                on_diagnostic(&diag);
             }
         }
     }
 
-    let waited = process.wait_future().await;
+    let waited = child.wait();
     if job.is_cancelled() {
         let _ = std::fs::remove_file(&tmp);
         return Ok(Outcome::Cancelled);
     }
-    if let Err(err) = waited {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(CompileError::Wait(err));
-    }
+    let status = match waited {
+        Ok(status) => status,
+        Err(err) => {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(CompileError::Wait(err));
+        }
+    };
 
-    let exit_status = process.has_exited().then(|| process.exit_status());
+    let exit_status = status.code();
     let produced = std::fs::metadata(&tmp)
         .map(|m| m.len() > 0)
         .unwrap_or(false);
