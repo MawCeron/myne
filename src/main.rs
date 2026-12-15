@@ -11,8 +11,10 @@ mod i18n;
 mod log;
 mod preferences;
 mod editor;
+mod help;
 mod pdf;
 mod preview;
+mod search;
 mod syntax;
 mod theme;
 

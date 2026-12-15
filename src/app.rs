@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use iced::keyboard::{self, Key as KeyPress, Modifiers};
 use iced::theme::Mode;
 use iced::widget::pane_grid::{self, PaneGrid};
-use iced::widget::{Space, button, column, container, row, scrollable, text};
+use iced::widget::{Space, button, column, container, row, scrollable, text, text_input};
 use iced::{Center, Element, Fill, Length, Subscription, Task};
 
 use crate::blocking;
@@ -16,10 +16,12 @@ use crate::compiler;
 use crate::config::Config;
 use crate::doc::{Doc, Event};
 use crate::editor;
+use crate::help;
 use crate::i18n::{self, Key, Lang};
 use crate::log;
 use crate::preferences;
 use crate::preview;
+use crate::search;
 use crate::theme::{self, Palette};
 
 const BAR_HEIGHT: f32 = 32.0;
@@ -44,6 +46,10 @@ pub struct App {
     /// say how wide the preview is, without waiting for it to tell.
     ratio: f32,
     window_width: f32,
+    /// The bar under the tabs, when one is open.
+    bar: Bar,
+    /// Quit asked once while there were unsaved changes: asking again discards them.
+    quit_armed: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -62,6 +68,19 @@ enum Outer {
 enum Screen {
     Document,
     Preferences,
+    Help,
+}
+
+/// What the bar under the tabs asks for, with what has been typed in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Bar {
+    Closed,
+    Find(String),
+    Goto(String),
+}
+
+fn bar_id() -> iced::widget::Id {
+    iced::widget::Id::new("bar-input")
 }
 
 #[derive(Debug, Clone)]
@@ -97,6 +116,16 @@ pub enum Message {
     Resized(pane_grid::ResizeEvent),
     LogResized(pane_grid::ResizeEvent),
     Window(f32),
+    FindOpen,
+    GotoOpen,
+    BarInput(String),
+    BarSubmit,
+    FindNext,
+    FindPrevious,
+    /// Closes the bar, or leaves the preferences or the shortcuts.
+    Escape,
+    Quit,
+    ShowHelp,
 }
 
 impl App {
@@ -129,6 +158,8 @@ impl App {
             compiler_found,
             ratio: 0.5,
             window_width: 0.0,
+            bar: Bar::Closed,
+            quit_armed: false,
         };
         let open = path.map_or_else(Task::none, |p| Task::done(Message::Opened(vec![p])));
         let size = iced::window::oldest().and_then(iced::window::size).map(|s| Message::Window(s.width));
@@ -156,6 +187,13 @@ impl App {
         Subscription::batch([
             iced::system::theme_changes().map(Message::ThemeChanged),
             iced::window::resize_events().map(|(_, size)| Message::Window(size.width)),
+            iced::event::listen_with(|event, _status, _window| match event {
+                iced::Event::Keyboard(keyboard::Event::KeyPressed {
+                    key: KeyPress::Named(keyboard::key::Named::Escape),
+                    ..
+                }) => Some(Message::Escape),
+                _ => None,
+            }),
             keyboard::listen().filter_map(|event| match event {
                 keyboard::Event::KeyPressed { key, modifiers, .. } => shortcut(key, modifiers),
                 _ => None,
@@ -166,6 +204,10 @@ impl App {
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Edit(action) => {
+                if matches!(action, code_view::Action::Click { .. }) {
+                    self.bar = Bar::Closed;
+                }
+                self.quit_armed = false;
                 let doc = self.doc_mut();
                 let steps = doc.editor.undo_steps();
                 let restores = matches!(action, code_view::Action::Undo | code_view::Action::Redo);
@@ -315,6 +357,58 @@ impl App {
                 self.window_width = width;
                 return self.fit_previews();
             }
+            Message::FindOpen => {
+                let seed = self.doc().editor.selected_text().filter(|t| !t.contains('\n')).unwrap_or_default();
+                self.bar = Bar::Find(seed);
+                self.screen = Screen::Document;
+                return Task::batch([iced::widget::operation::focus(bar_id()), iced::widget::operation::select_all(bar_id())]);
+            }
+            Message::GotoOpen => {
+                self.bar = Bar::Goto(String::new());
+                self.screen = Screen::Document;
+                return iced::widget::operation::focus(bar_id());
+            }
+            Message::BarInput(text) => match &mut self.bar {
+                Bar::Find(query) => {
+                    *query = text;
+                    // as it is typed, stay on the match it started at or go to the next one
+                    return self.find_step(true, true);
+                }
+                Bar::Goto(line) => *line = text.chars().filter(char::is_ascii_digit).collect(),
+                Bar::Closed => {}
+            },
+            Message::BarSubmit => match self.bar.clone() {
+                Bar::Find(_) => return self.find_step(true, false),
+                Bar::Goto(line) => {
+                    self.bar = Bar::Closed;
+                    if let Ok(line) = line.parse::<usize>() {
+                        let last = self.doc().editor.document().line_count();
+                        let at = Position::new(line.clamp(1, last.max(1)) - 1, 0);
+                        let doc = self.doc_mut();
+                        doc.editor.perform(code_view::Action::Click { at, extend: false, upstream: false });
+                        return doc.follow_cursor();
+                    }
+                }
+                Bar::Closed => {}
+            },
+            Message::FindNext => return self.find_step(true, false),
+            Message::FindPrevious => return self.find_step(false, false),
+            Message::Escape => {
+                if self.bar != Bar::Closed {
+                    self.bar = Bar::Closed;
+                } else {
+                    self.screen = Screen::Document;
+                }
+            }
+            Message::Quit => {
+                if self.docs.iter().any(|d| d.dirty) && !self.quit_armed {
+                    self.quit_armed = true;
+                    self.doc_mut().say(i18n::t(Key::UnsavedQuit).to_owned(), true);
+                } else {
+                    return iced::exit();
+                }
+            }
+            Message::ShowHelp => self.screen = Screen::Help,
             Message::ToggleLog => {
                 let log = &mut self.doc_mut().log;
                 log.set_visible(!log.is_visible());
@@ -324,6 +418,21 @@ impl App {
             Message::Preferences(change) => self.change_preferences(change),
         }
         Task::none()
+    }
+
+    /// Selects the next (or previous) match of what the find bar holds, wrapping around.
+    /// `inclusive`: a match where the selection starts counts, so refining the query stays put.
+    fn find_step(&mut self, forward: bool, inclusive: bool) -> Task<Message> {
+        let Bar::Find(query) = &self.bar else { return Task::none() };
+        let doc = &mut self.docs[self.active];
+        let all = search::find_all(doc.editor.document(), query);
+        let from = doc.editor.selection().map_or_else(|| doc.editor.cursor(), |(start, _)| start);
+        let Some(&(start, end)) = search::pick(&all, from, forward, inclusive).and_then(|i| all.get(i)) else {
+            return Task::none();
+        };
+        doc.editor.perform(code_view::Action::Click { at: start, extend: false, upstream: false });
+        doc.editor.perform(code_view::Action::Click { at: end, extend: true, upstream: false });
+        doc.follow_cursor()
     }
 
     fn take_id(&mut self) -> u64 {
@@ -383,6 +492,7 @@ impl App {
         let p = Palette::of(self.mode);
         match self.screen {
             Screen::Preferences => preferences::view(&self.config, &p).map(Message::Preferences),
+            Screen::Help => help::view(&p, Message::Escape),
             Screen::Document => column![self.document_view(&p), self.status_bar(&p)].into(),
         }
     }
@@ -391,6 +501,9 @@ impl App {
         let p = *p;
         let doc = self.doc();
         let mut page = column![self.toolbar(&p), self.tabs(&p)];
+        if let Some(bar) = self.bar_view(&p) {
+            page = page.push(bar);
+        }
         if !self.compiler_found {
             let program = shlex::split(&self.config.command).and_then(|a| a.into_iter().next()).unwrap_or_default();
             let notice = i18n::fill(Key::CompilerNotFound, &[("program", &program)]);
@@ -399,7 +512,7 @@ impl App {
         let id = doc.id;
         let panes = PaneGrid::new(&self.panes, |_, pane, _| {
             pane_grid::Content::new(match pane {
-                Pane::Editor => editor::view(&doc.editor, &p, true, true),
+                Pane::Editor => editor::view(&doc.editor, &p, true, true, self.bar == Bar::Closed),
                 Pane::Preview => doc.preview.view(&p).map(move |m| Message::Preview(id, m)),
             })
         })
@@ -422,6 +535,50 @@ impl App {
         .on_resize(8, Message::LogResized)
         .style(split_style(p));
         page.push(divided(both, p)).height(Fill).into()
+    }
+
+    /// The find or go-to-line bar.
+    fn bar_view(&self, p: &Palette) -> Option<Element<'_, Message>> {
+        let p = *p;
+        let (placeholder, value, info) = match &self.bar {
+            Bar::Closed => return None,
+            Bar::Find(query) => {
+                let doc = self.doc();
+                let all = search::find_all(doc.editor.document(), query);
+                let info = if query.is_empty() {
+                    String::new()
+                } else if all.is_empty() {
+                    i18n::t(Key::NoMatches).to_owned()
+                } else {
+                    let here = doc.editor.selection().and_then(|s| all.iter().position(|m| *m == s));
+                    format!("{} / {}", here.map_or_else(|| "–".to_owned(), |i| (i + 1).to_string()), all.len())
+                };
+                (Key::Find, query, info)
+            }
+            Bar::Goto(line) => (Key::Line, line, format!("1–{}", self.doc().editor.document().line_count().max(1))),
+        };
+        let nudge = |label: &'static str, message: Message| {
+            button(text(label).size(14)).padding([0, 8]).on_press(message).style(theme::link(p))
+        };
+        let mut bar = row![
+            text_input(i18n::t(placeholder), value)
+                .id(bar_id())
+                .on_input(Message::BarInput)
+                .on_submit(Message::BarSubmit)
+                .size(13)
+                .padding([3, 8])
+                .width(260)
+                .style(theme::field(p)),
+            text(info).size(12).color(p.dim),
+            Space::new().width(Fill),
+        ]
+        .spacing(10)
+        .align_y(Center);
+        if matches!(self.bar, Bar::Find(_)) {
+            bar = bar.push(nudge("↑", Message::FindPrevious)).push(nudge("↓", Message::FindNext));
+        }
+        bar = bar.push(nudge("×", Message::Escape));
+        Some(container(bar).padding(iced::Padding { left: 12.0, right: 6.0, ..iced::Padding::ZERO }).height(BAR_HEIGHT).center_y(BAR_HEIGHT).width(Fill).style(theme::bar(p)).into())
     }
 
     /// One flat tab per document, and a `+` to start another.
@@ -466,11 +623,13 @@ impl App {
             icon(action!("new"), Key::New, Some(Message::NewTab)),
             icon(action!("open"), Key::Open, Some(Message::Open)),
             icon(action!("save"), Key::Save, Some(Message::Save)),
+            icon(action!("find"), Key::Find, Some(Message::FindOpen)),
             Space::new().width(Fill),
             icon(action!("compile"), Key::Compile, self.compiler_found.then_some(Message::Compile)),
             icon(action!("log"), Key::Log, Some(Message::ToggleLog)),
             theme::separator(p),
             icon(action!("preferences"), Key::Preferences, Some(Message::ShowPreferences)),
+            icon(action!("help"), Key::Shortcuts, Some(Message::ShowHelp)),
         ]
         .spacing(2)
         .align_y(Center);
@@ -536,6 +695,10 @@ fn shortcut(key: KeyPress, modifiers: Modifiers) -> Option<Message> {
     use keyboard::key::Named;
     match key {
         KeyPress::Named(Named::F5) => return Some(Message::Compile),
+        KeyPress::Named(Named::F1) => return Some(Message::ShowHelp),
+        KeyPress::Named(Named::F3) => {
+            return Some(if modifiers.shift() { Message::FindPrevious } else { Message::FindNext });
+        }
         KeyPress::Named(Named::Tab) if modifiers.control() => return Some(Message::CycleTab(!modifiers.shift())),
         _ => {}
     }
@@ -548,6 +711,9 @@ fn shortcut(key: KeyPress, modifiers: Modifiers) -> Option<Message> {
         ("o", false) => Some(Message::Open),
         ("t" | "n", false) => Some(Message::NewTab),
         ("w", false) => Some(Message::CloseActive),
+        ("f", false) => Some(Message::FindOpen),
+        ("g", false) => Some(Message::GotoOpen),
+        ("q", false) => Some(Message::Quit),
         ("s", false) => Some(Message::Save),
         ("s", true) => Some(Message::SaveAs),
         ("l", true) => Some(Message::ToggleLog),
@@ -630,6 +796,6 @@ mod tests {
     fn a_plain_letter_is_typing_and_not_a_shortcut() {
         assert!(press("s", Modifiers::empty()).is_none());
         assert!(press("o", Modifiers::SHIFT).is_none());
-        assert!(press("q", Modifiers::CTRL).is_none());
+        assert!(press("k", Modifiers::CTRL).is_none());
     }
 }

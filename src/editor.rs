@@ -45,12 +45,14 @@ fn style(p: &Palette) -> Style {
     }
 }
 
-pub fn view<'a>(editor: &'a Editor, p: &Palette, wrap: bool, gutter: bool) -> Element<'a, Message> {
+/// `keys`: the text area takes the keyboard (not while a field above it does).
+pub fn view<'a>(editor: &'a Editor, p: &Palette, wrap: bool, gutter: bool, keys: bool) -> Element<'a, Message> {
     let p = *p;
     let code = CodeView::new(editor, FONT, FONT_SIZE, LINE_HEIGHT, style(&p), Message::Edit)
         .syntax(Syntax::Plain)
         .wrap(wrap)
-        .gutter(gutter);
+        .gutter(gutter)
+        .accepts_keys(keys);
     iced::widget::container(
         scrollable(code)
             .id(scroll_id())
