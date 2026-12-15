@@ -97,6 +97,7 @@ pub enum Key {
     Warnings,
     CouldNotRead,
     NotText,
+    AllFiles,
     CouldNotWrite,
     PrefsNotSaved,
     ConfigInvalid,
@@ -113,7 +114,7 @@ pub enum Key {
 }
 
 #[cfg(test)]
-const ALL_KEYS: &[Key] = &[Key::Untitled, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
+const ALL_KEYS: &[Key] = &[Key::Untitled, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
 
 pub fn text(lang: Lang, key: Key) -> &'static str {
     match (key, lang) {
@@ -185,6 +186,8 @@ pub fn text(lang: Lang, key: Key) -> &'static str {
         (Key::CouldNotRead, Lang::Es) => "no se pudo leer {path}: {error}",
         (Key::NotText, Lang::En) => "not a text file",
         (Key::NotText, Lang::Es) => "no es un archivo de texto",
+        (Key::AllFiles, Lang::En) => "All files",
+        (Key::AllFiles, Lang::Es) => "Todos los archivos",
         (Key::CouldNotWrite, Lang::En) => "could not write {path}: {error}",
         (Key::CouldNotWrite, Lang::Es) => "no se pudo escribir {path}: {error}",
         (Key::PrefsNotSaved, Lang::En) => "Could not save the preferences: {error}",

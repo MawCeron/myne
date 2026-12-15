@@ -513,6 +513,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 async fn pick_open() -> Option<PathBuf> {
     rfd::AsyncFileDialog::new()
         .add_filter("groff", &["mom", "ms", "me", "mm", "man", "roff", "tmac", "txt"])
+        .add_filter(i18n::t(Key::AllFiles), &["*"])
         .pick_file()
         .await.map(|f| f.path().to_path_buf())
 }
