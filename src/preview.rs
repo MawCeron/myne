@@ -17,6 +17,10 @@ use crate::pdf;
 use crate::theme::Palette;
 
 /// Space between pages and around them, in pixels.
+pub fn scroll_id() -> iced::widget::Id {
+    iced::widget::Id::new("preview-scroll")
+}
+
 const GAP: f32 = 12.0;
 /// Pages drawn at the same time: each holds a few copies of a bitmap while it is drawn.
 const IN_FLIGHT: usize = 2;
@@ -86,6 +90,11 @@ impl Preview {
             fit: true,
             error: None,
         }
+    }
+
+    /// How far down the view is scrolled.
+    pub fn scroll_y(&self) -> f32 {
+        self.view.0
     }
 
     pub fn zoom_percent(&self) -> u32 {
@@ -193,6 +202,7 @@ impl Preview {
         let pages = container(pages).center_x((widest + 2.0 * GAP).max(self.view_width));
         container(
             scrollable(pages)
+                .id(scroll_id())
                 .direction(scrollable::Direction::Both {
                     vertical: scrollable::Scrollbar::new(),
                     horizontal: scrollable::Scrollbar::new(),

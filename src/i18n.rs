@@ -97,6 +97,7 @@ pub enum Key {
     Warnings,
     CouldNotRead,
     NotText,
+    UnsavedClose,
     PlainText,
     AllFiles,
     CouldNotWrite,
@@ -115,7 +116,7 @@ pub enum Key {
 }
 
 #[cfg(test)]
-const ALL_KEYS: &[Key] = &[Key::Untitled, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::PlainText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
+const ALL_KEYS: &[Key] = &[Key::Untitled, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::UnsavedClose, Key::PlainText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
 
 pub fn text(lang: Lang, key: Key) -> &'static str {
     match (key, lang) {
@@ -187,6 +188,8 @@ pub fn text(lang: Lang, key: Key) -> &'static str {
         (Key::CouldNotRead, Lang::Es) => "no se pudo leer {path}: {error}",
         (Key::NotText, Lang::En) => "not a text file",
         (Key::NotText, Lang::Es) => "no es un archivo de texto",
+        (Key::UnsavedClose, Lang::En) => "Unsaved changes: close again to discard them",
+        (Key::UnsavedClose, Lang::Es) => "Cambios sin guardar: cierra de nuevo para descartarlos",
         (Key::PlainText, Lang::En) => "Plain text",
         (Key::PlainText, Lang::Es) => "Texto plano",
         (Key::AllFiles, Lang::En) => "All files",

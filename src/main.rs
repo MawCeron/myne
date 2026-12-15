@@ -6,6 +6,7 @@ mod blocking;
 mod code_view;
 mod compiler;
 mod config;
+mod doc;
 mod i18n;
 mod log;
 mod preferences;
