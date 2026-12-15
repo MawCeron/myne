@@ -75,10 +75,12 @@ impl Log {
             });
         }
         let top = row![
+            theme::glyph(theme::action!("log"), p.dim),
             text(i18n::t(Key::Log)).size(13),
             Space::new().width(Fill),
             theme::icon(p, theme::action!("clear"), i18n::t(Key::ClearLog), Some(Message::Clear)),
         ]
+        .spacing(8)
         .padding(iced::Padding { left: 12.0, right: 2.0, ..iced::Padding::ZERO })
         .height(28)
         .align_y(iced::Center);
