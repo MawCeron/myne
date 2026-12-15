@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Myne: editor for groff documents written with the mom macros.
 
+mod about;
 mod app;
 mod blocking;
 mod code_view;

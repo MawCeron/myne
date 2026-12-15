@@ -9,6 +9,7 @@ use iced::widget::pane_grid::{self, PaneGrid};
 use iced::widget::{Space, button, column, container, row, scrollable, text, text_input};
 use iced::{Center, Element, Fill, Length, Subscription, Task};
 
+use crate::about;
 use crate::blocking;
 use crate::code_view::document::Position;
 use crate::code_view;
@@ -69,6 +70,7 @@ enum Screen {
     Document,
     Preferences,
     Help,
+    About,
 }
 
 /// What the bar under the tabs asks for, with what has been typed in it.
@@ -126,6 +128,9 @@ pub enum Message {
     Escape,
     Quit,
     ShowHelp,
+    ShowAbout,
+    /// Open this address in the browser.
+    OpenUrl(&'static str),
 }
 
 impl App {
@@ -409,6 +414,8 @@ impl App {
                 }
             }
             Message::ShowHelp => self.screen = Screen::Help,
+            Message::ShowAbout => self.screen = Screen::About,
+            Message::OpenUrl(address) => open_url(address),
             Message::ToggleLog => {
                 let log = &mut self.doc_mut().log;
                 log.set_visible(!log.is_visible());
@@ -495,7 +502,8 @@ impl App {
                 let doc = self.doc();
                 preferences::view(&self.config, &p, doc.status_error.then_some(doc.status.as_str())).map(Message::Preferences)
             }
-            Screen::Help => help::view(&p, Message::Escape),
+            Screen::Help => help::view(&p, Message::Escape, Message::ShowAbout),
+            Screen::About => about::view(&p, Message::Escape, Message::OpenUrl),
             Screen::Document => column![self.document_view(&p), self.status_bar(&p)].into(),
         }
     }
@@ -632,7 +640,6 @@ impl App {
             icon(action!("log"), Key::Log, Some(Message::ToggleLog)),
             theme::separator(p),
             icon(action!("preferences"), Key::Preferences, Some(Message::ShowPreferences)),
-            icon(action!("help"), Key::Shortcuts, Some(Message::ShowHelp)),
         ]
         .spacing(2)
         .align_y(Center);
@@ -647,6 +654,7 @@ impl App {
         let doc = self.doc();
         let (line, column) = doc.cursor_position();
         let bar = row![
+            theme::icon(p, theme::action!("help"), i18n::t(Key::Shortcuts), Some(Message::ShowHelp)),
             text(&doc.status).size(13).color(if doc.status_error { p.error } else { p.dim }),
             Space::new().width(Fill),
             text(format!("Ln {line}, Col {column}")).size(13).color(p.dim).width(Length::Fixed(110.0)).align_x(iced::alignment::Horizontal::Right),
@@ -661,7 +669,7 @@ impl App {
         ]
         .spacing(10)
         .align_y(Center)
-        .padding([0, 12]);
+        .padding(iced::Padding { right: 12.0, ..iced::Padding::ZERO });
         container(bar).height(STATUS_HEIGHT).center_y(STATUS_HEIGHT).width(Fill).style(theme::bar(p)).into()
     }
 
@@ -676,6 +684,22 @@ impl App {
             self.doc_mut().say(text, true);
         }
     }
+}
+
+/// Opens an address with the system's own program for it. A failure is not worth a message: the
+/// user sees nothing open.
+fn open_url(address: &str) {
+    let mut command = if cfg!(target_os = "macos") {
+        std::process::Command::new("open")
+    } else if cfg!(target_os = "windows") {
+        // ponytail: `start` is a cmd built-in; the empty title is its first argument
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", ""]);
+        c
+    } else {
+        std::process::Command::new("xdg-open")
+    };
+    let _ = command.arg(address).spawn();
 }
 
 /// The look of the dividers of a pane grid.

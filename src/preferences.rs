@@ -71,7 +71,7 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
         let heading = iced::widget::row![theme::glyph(icon, p.dim), text(i18n::t(title)).size(12).color(p.dim)]
             .spacing(8)
             .align_y(Center);
-        column![heading, column(items).spacing(8)].spacing(10)
+        column![heading, theme::rule(p), column(items).spacing(8)].spacing(10)
     };
     let form = column![
         section(

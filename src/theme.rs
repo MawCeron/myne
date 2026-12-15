@@ -196,6 +196,14 @@ pub fn choices(p: Palette) -> impl Fn(&Theme) -> menu::Style {
     }
 }
 
+/// A one-pixel horizontal line under the heading of a section.
+pub fn rule<'a, Message: 'a>(p: Palette) -> iced::Element<'a, Message> {
+    container(iced::widget::Space::new().height(1.0))
+        .width(iced::Length::Fill)
+        .style(move |_| container::Style { background: Some(p.border.into()), ..container::Style::default() })
+        .into()
+}
+
 /// A one-pixel vertical divider between items of a bar.
 pub fn separator<'a, Message: 'a>(p: Palette) -> iced::Element<'a, Message> {
     container(iced::widget::Space::new().width(1.0).height(14.0))
