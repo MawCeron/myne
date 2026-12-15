@@ -116,12 +116,16 @@ pub fn link(p: Palette) -> impl Fn(&Theme, button::Status) -> button::Style {
     }
 }
 
+/// A bare icon, for headings.
+pub fn glyph<'a, M: 'a>(bytes: &'static [u8], color: Color) -> Element<'a, M> {
+    svg(svg::Handle::from_memory(bytes)).width(16).height(16).style(move |_, _| svg::Style { color: Some(color) }).into()
+}
+
 /// An icon button in the colour of the text, dimmed when it has nothing to do; its name shows on hover.
 pub fn icon<'a, M: Clone + 'a>(p: Palette, bytes: &'static [u8], label: &str, message: Option<M>) -> Element<'a, M> {
     let color = if message.is_some() { p.fg } else { Color { a: 0.5, ..p.dim } };
-    let glyph = svg(svg::Handle::from_memory(bytes)).width(16).height(16).style(move |_, _| svg::Style { color: Some(color) });
     tooltip(
-        button(glyph).padding([0, 10]).on_press_maybe(message).style(link(p)),
+        button(glyph(bytes, color)).padding([0, 10]).on_press_maybe(message).style(link(p)),
         container(text(label.to_owned()).size(12)).padding([2, 6]).style(bar(p)),
         tooltip::Position::Bottom,
     )

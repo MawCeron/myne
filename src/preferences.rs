@@ -51,7 +51,6 @@ pub fn view<'a>(config: &'a Config, p: &Palette) -> Element<'a, Message> {
     let languages: Vec<Choice> =
         std::iter::once(Choice(None)).chain(Lang::ALL.into_iter().map(|l| Choice(Some(l)))).collect();
     let selected = Choice(Lang::from_code(&config.language));
-    let heading = |key| text(i18n::t(key)).size(12).color(p.dim);
     let check = |on: bool, key: Key, message: fn(bool) -> Message| {
         checkbox(on).label(i18n::t(key)).size(16).text_size(13).on_toggle(message).style(theme::check(p))
     };
@@ -67,12 +66,16 @@ pub fn view<'a>(config: &'a Config, p: &Palette) -> Element<'a, Message> {
     .center_y(32)
     .width(Fill)
     .style(theme::bar(p));
-    let section = |title: Key, items: Vec<Element<'a, Message>>| {
-        column![heading(title), column(items).spacing(8)].spacing(10)
+    let section = |title: Key, icon: &'static [u8], items: Vec<Element<'a, Message>>| {
+        let heading = iced::widget::row![theme::glyph(icon, p.dim), text(i18n::t(title)).size(12).color(p.dim)]
+            .spacing(8)
+            .align_y(Center);
+        column![heading, column(items).spacing(8)].spacing(10)
     };
     let form = column![
         section(
             Key::Language,
+            theme::action!("language"),
             vec![pick_list(languages, Some(selected), Message::Language)
                 .text_size(13)
                 .padding([5, 8])
@@ -82,6 +85,7 @@ pub fn view<'a>(config: &'a Config, p: &Palette) -> Element<'a, Message> {
         ),
         section(
             Key::CompileCommand,
+            theme::action!("command"),
             vec![
                 text_input("pdfmom", &config.command)
                     .size(13)
@@ -94,6 +98,7 @@ pub fn view<'a>(config: &'a Config, p: &Palette) -> Element<'a, Message> {
         ),
         section(
             Key::Preprocessors,
+            theme::action!("preprocessors"),
             vec![
                 check(config.tbl, Key::Tables, Message::Tables).into(),
                 check(config.eqn, Key::Equations, Message::Equations).into(),
@@ -103,6 +108,7 @@ pub fn view<'a>(config: &'a Config, p: &Palette) -> Element<'a, Message> {
         ),
         section(
             Key::Log,
+            theme::action!("log"),
             vec![check(config.show_log_on_error, Key::ShowLogOnError, Message::ShowLogOnError).into()],
         ),
     ]
