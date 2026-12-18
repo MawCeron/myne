@@ -148,6 +148,8 @@ pub enum Message {
     Window(f32),
     /// Whether the command key (Ctrl) is held: the wheel zooms then.
     Command(bool),
+    /// The screen's scale factor.
+    Scale(f32),
     /// Scroll to the next (`true`) or previous page of the preview.
     Page(bool),
     FindOpen,
@@ -204,8 +206,9 @@ impl App {
             quitting: false,
         };
         let open = path.map_or_else(Task::none, |p| Task::done(Message::Opened(vec![p])));
+        let scale = iced::window::oldest().and_then(iced::window::scale_factor).map(Message::Scale);
         let size = iced::window::oldest().and_then(iced::window::size).map(|s| Message::Window(s.width));
-        (app, Task::batch([open, size, iced::system::theme().map(Message::ThemeChanged)]))
+        (app, Task::batch([open, scale, size, iced::system::theme().map(Message::ThemeChanged)]))
     }
 
     fn doc(&self) -> &Doc {
@@ -232,6 +235,7 @@ impl App {
             iced::window::resize_events().map(|(_, size)| Message::Window(size.width)),
             iced::event::listen_with(|event, _status, _window| match event {
                 iced::Event::Keyboard(keyboard::Event::ModifiersChanged(m)) => Some(Message::Command(m.command())),
+                iced::Event::Window(iced::window::Event::Rescaled(factor)) => Some(Message::Scale(factor)),
                 iced::Event::Keyboard(keyboard::Event::KeyPressed {
                     key: KeyPress::Named(keyboard::key::Named::Escape),
                     ..
@@ -442,6 +446,12 @@ impl App {
                 return self.fit_previews();
             }
             Message::Command(held) => self.command_held = held,
+            Message::Scale(factor) => {
+                return Task::batch(self.docs.iter_mut().map(|doc| {
+                    let id = doc.id;
+                    doc.preview.update(preview::Message::Scale(factor)).map(move |m| Message::Preview(id, m))
+                }));
+            }
             Message::Page(forward) => {
                 if let Some(y) = self.doc().preview.page_target(forward) {
                     return iced::widget::operation::scroll_to(

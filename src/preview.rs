@@ -22,6 +22,8 @@ pub fn scroll_id() -> iced::widget::Id {
     iced::widget::Id::new("preview-scroll")
 }
 
+/// No page is drawn wider than this many pixels, whatever the zoom and the screen.
+const MAX_WIDTH: f32 = 4096.0;
 const GAP: f32 = 12.0;
 /// Pages drawn at the same time: each holds a few copies of a bitmap while it is drawn.
 const IN_FLIGHT: usize = 2;
@@ -52,6 +54,7 @@ pub struct Preview {
     view_width: f32,
     /// The zoom follows the width of the view, so a page always fills it.
     fit: bool,
+    scale: f32,
     error: Option<String>,
 }
 
@@ -70,6 +73,8 @@ pub enum Message {
     ViewWidth(f32),
     /// The wheel turned over the view (the application decides if that is a zoom).
     Wheel(f32),
+    /// The screen's scale factor: pages are drawn at it, so they stay sharp on HiDPI.
+    Scale(f32),
     ZoomIn,
     ZoomOut,
     /// Zoom so the widest page fills the view, and keep doing so as the view changes.
@@ -91,6 +96,7 @@ impl Preview {
             view: (0.0, 800.0),
             view_width: 0.0,
             fit: true,
+            scale: 1.0,
             error: None,
         }
     }
@@ -184,6 +190,15 @@ impl Preview {
                 }
             }
             Message::Wheel(_) => Task::none(),
+            Message::Scale(scale) => {
+                if (scale - self.scale).abs() < 0.01 {
+                    return Task::none();
+                }
+                self.scale = scale;
+                self.generation += 1;
+                self.pending.clear();
+                self.request()
+            }
             Message::ZoomIn => {
                 self.fit = false;
                 self.set_zoom(self.zoom * 1.25)
@@ -306,7 +321,7 @@ impl Preview {
                 continue;
             }
             let (generation, path) = (self.generation, path.clone());
-            let width = (self.sizes[page].0 * pdf::PX_PER_POINT * self.drawn_zoom).round().max(1.0) as u32;
+            let width = (self.sizes[page].0 * pdf::PX_PER_POINT * self.drawn_zoom * self.scale).round().clamp(1.0, MAX_WIDTH) as u32;
             tasks.push(Task::perform(blocking::run(move || pdf::render(&path, page, width)), move |result| {
                 Message::Drawn { generation, page, result }
             }));
