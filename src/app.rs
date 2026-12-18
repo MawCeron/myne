@@ -881,8 +881,17 @@ impl App {
         ]
         .align_y(Center);
         let (line, column) = doc.cursor_position();
+        // the result of the last compilation or action, as an icon before its words
+        let result: Element<'_, Message> = if doc.status.is_empty() {
+            Space::new().into()
+        } else if doc.status_error {
+            theme::glyph(theme::action!("failure"), p.error)
+        } else {
+            theme::glyph(theme::action!("success"), p.dim)
+        };
         let bar = row![
             theme::icon(p, theme::action!("help"), i18n::t(Key::Shortcuts), Some(Message::ShowHelp)),
+            result,
             text(&doc.status).size(13).color(if doc.status_error { p.error } else { p.dim }),
             Space::new().width(Fill),
             text(format!("Ln {line}, Col {column}")).size(13).color(p.dim).width(Length::Fixed(110.0)).align_x(iced::alignment::Horizontal::Right),
