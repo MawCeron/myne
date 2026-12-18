@@ -305,6 +305,28 @@ pub fn thin(p: &Palette, status: scrollable::Status) -> scrollable::Style {
     }
 }
 
+/// The accent colour of the user's GTK 4 style sheet, for desktops that do not publish one: GTK
+/// programs take it from `~/.config/gtk-4.0/gtk.css` (and what it imports), so Myne looks there too.
+pub fn gtk_accent() -> Option<Color> {
+    css_accent(&dirs::config_dir()?.join("gtk-4.0/gtk.css"), 0)
+}
+
+fn css_accent(file: &std::path::Path, depth: u8) -> Option<Color> {
+    let css = std::fs::read_to_string(file).ok()?;
+    let define = regex::Regex::new(r"@define-color\s+accent_bg_color\s+#([0-9a-fA-F]{6})\b").ok()?;
+    if let Some(hex) = define.captures(&css) {
+        let n = u32::from_str_radix(&hex[1], 16).ok()?;
+        return Some(Color::from_rgb8((n >> 16) as u8, (n >> 8) as u8, n as u8));
+    }
+    // the last import that defines it wins, as in the style sheet itself
+    let import = regex::Regex::new(r#"@import\s+url\(\s*["']?([^"')]+)["']?\s*\)"#).ok()?;
+    let imports: Vec<_> = import.captures_iter(&css).map(|c| c[1].to_owned()).collect();
+    if depth >= 4 {
+        return None;
+    }
+    imports.iter().rev().find_map(|name| css_accent(&file.parent()?.join(name), depth + 1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -317,6 +339,17 @@ mod tests {
         };
         let (hi, lo) = (luminance(a).max(luminance(b)), luminance(a).min(luminance(b)));
         (hi + 0.05) / (lo + 0.05)
+    }
+
+    #[test]
+    fn the_accent_is_found_in_an_imported_style_sheet() {
+        let dir = std::env::temp_dir().join(format!("myne-css-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("gtk.css"), "@import url(\"theme.css\");\n").unwrap();
+        assert_eq!(css_accent(&dir.join("gtk.css"), 0), None);
+        std::fs::write(dir.join("theme.css"), "@define-color accent_color #112233;\n@define-color accent_bg_color #ff9f43;\n").unwrap();
+        assert_eq!(css_accent(&dir.join("gtk.css"), 0), Some(Color::from_rgb8(0xff, 0x9f, 0x43)));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

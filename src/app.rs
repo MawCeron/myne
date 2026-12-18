@@ -250,7 +250,7 @@ impl App {
             controls_frame: None,
             over_controls: false,
             hovered_tab: None,
-            accent: None,
+            accent: theme::gtk_accent(),
             focused: true,
             bar: Bar::Closed,
             modal: None,
@@ -375,7 +375,7 @@ impl App {
             }
             Message::Scrolled { x, y, width, height } => self.doc_mut().viewport = (x, y, width, height),
             Message::ThemeChanged(mode) => self.mode = mode,
-            Message::Accent(color) => self.accent = color,
+            Message::Accent(color) => self.accent = color.or_else(theme::gtk_accent),
             Message::Focus(on) => self.focused = on,
             Message::Open => return Task::perform(pick_open(), Message::Opened),
             Message::Opened(paths) => {
