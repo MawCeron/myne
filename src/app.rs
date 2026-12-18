@@ -922,27 +922,24 @@ impl App {
     fn viewer_controls(&self, p: &Palette) -> Element<'_, Message> {
         let p = *p;
         let doc = self.doc();
-        let step = |label: &'static str, message: Message| {
-            button(text(label).size(15).width(Length::Fixed(18.0)).align_x(Center))
-                .padding([2, 6])
-                .on_press(message)
-                .style(theme::link(p))
+        let step = |icon: &'static [u8], label: Key, message: Message| {
+            theme::icon_padded(p, icon, i18n::t(label), Some(message), 6.0)
         };
         let bar = row![
-            step("‹", Message::Page(false)),
+            step(theme::action!("page-previous"), Key::PreviousPage, Message::Page(false)),
             text(format!("{} / {}", doc.preview.current_page(), doc.preview.page_count()))
                 .size(13)
                 .width(Length::Fixed(60.0))
                 .align_x(Center),
-            step("›", Message::Page(true)),
+            step(theme::action!("page-next"), Key::NextPage, Message::Page(true)),
             Space::new().width(10),
-            step("−", Message::Zoom(preview::Message::ZoomOut)),
+            step(theme::action!("zoom-out"), Key::ZoomOut, Message::Zoom(preview::Message::ZoomOut)),
             button(text(format!("{}%", doc.preview.zoom_percent())).size(13).width(Fill).align_x(Center))
                 .padding([2, 6])
                 .width(Length::Fixed(56.0))
                 .on_press(Message::Zoom(preview::Message::ZoomFit))
                 .style(theme::link(p)),
-            step("+", Message::Zoom(preview::Message::ZoomIn)),
+            step(theme::action!("zoom-in"), Key::ZoomIn, Message::Zoom(preview::Message::ZoomIn)),
         ]
         .align_y(Center);
         let pill = container(bar).padding([4, 10]).style(move |_| container::Style {
