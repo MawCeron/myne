@@ -17,7 +17,9 @@ env:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # an old runner on purpose: the binary needs the glibc of the system it was built on, so the
+    # packages install on that release and on everything newer
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
 

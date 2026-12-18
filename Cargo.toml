@@ -27,6 +27,7 @@ mundy = { version = "0.2", default-features = false, features = ["accent-color",
 
 # Packages are made by `.github/workflows/release.yml`, which puts pdfium in `pdfium/` first.
 [package.metadata.deb]
+maintainer = "Mauricio Cerón Medina <hola@mawceron.dev>"
 section = "text"
 priority = "optional"
 depends = "$auto, groff, libxkbcommon0"
