@@ -33,6 +33,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - An About screen with the version, which can be copied, and links to the mom
   documentation, the website and the issue tracker.
 - Continuous integration that builds and tests on Linux.
+- Packages for x86-64 Linux with pdfium inside: a `.tar.gz`, a `.deb` and an `.rpm`,
+  built by a workflow when a version tag is pushed.
 
 ### Changed
 

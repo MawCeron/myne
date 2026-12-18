@@ -109,7 +109,7 @@ Appearance setting in Preferences covers that case.
 
 The preview draws pages with [pdfium](https://pdfium.googlesource.com/pdfium/).
 Myne looks for `libpdfium.so` in the folder of
-the executable first and in the system after. For development, take a build from
+the executable first, then in `/usr/lib/myne` (where the packages put it), and in the system after. For development, take a build from
 [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries/releases) and copy
 the library next to the binary:
 
@@ -119,3 +119,19 @@ cp lib/libpdfium.so target/debug/
 ```
 
 Without it the preview shows the error and the rest of the program works.
+
+## Releases
+
+Pushing a tag such as `v0.1.0` runs `.github/workflows/release.yml`. It checks that the tag
+matches the version in `Cargo.toml`, downloads pdfium, builds a release binary and makes a
+`.tar.gz`, a `.deb` (with `cargo-deb`) and an `.rpm` (with `cargo-generate-rpm`), then
+publishes them with a `SHA256SUMS` file. A tag with a hyphen, like `v0.1.0-rc1`, is marked as
+a pre-release. The file lists of the two packages are in `Cargo.toml`.
+
+pdfium comes from [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries). The
+workflow pins one release and checks its SHA-256, both in the `env` block at the top. To
+update, change the two values; GitHub shows the digest of each asset on the release page.
+Check that `pdfium-render` still works with the new build before tagging.
+
+To try the packaging by hand, unpack pdfium into `pdfium/` (it is ignored by git), run
+`cargo build --release`, then `cargo deb --no-build` and `cargo generate-rpm`.

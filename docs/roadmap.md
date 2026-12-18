@@ -26,7 +26,7 @@ Done. Myne is for Linux only; support for Windows and macOS was dropped.
 - Preferences: compile on save, the command, the tbl, eqn, pic and refer
   preprocessors, the theme, line wrapping and the log
 
-Still to do before 0.1.0 is released: a package for Linux.
+Packages for Linux (`.tar.gz`, `.deb` and `.rpm`) are built by a workflow when a version tag is pushed. 0.1.0 waits for the first tag.
 
 ## 0.2.0: writing comfort
 

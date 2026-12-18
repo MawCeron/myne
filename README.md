@@ -91,6 +91,20 @@ Bookworm* and its characters belong to their authors.
 
 ## Installation
 
+### Packages
+
+Each release on the [releases page](https://github.com/MawCeron/myne/releases)
+has three files for x86-64 Linux. All of them carry pdfium, so the preview
+works at once. None carries groff: install it to compile documents.
+
+- `myne_<version>_amd64.deb` for Debian and Ubuntu: `sudo apt install ./myne_*_amd64.deb`
+- `myne-<version>-1.x86_64.rpm` for Fedora: `sudo dnf install ./myne-*.x86_64.rpm`. On other
+  RPM systems, install groff first.
+- `myne-<version>-linux-x86_64.tar.gz` for anything else. Unpack it and run `myne`; the
+  library sits beside it.
+
+`SHA256SUMS` lists the checksums.
+
 ### From source
 
 You need Rust 1.92 or later and groff to compile documents. groff is not
@@ -106,8 +120,9 @@ The preview needs the pdfium library. Put `libpdfium.so` in the folder of the
 executable, or install it on the system. [docs/development.md](docs/development.md) says where to get a build
 of it. Without the library Myne still starts and shows the error in the preview.
 
-There is no install target yet. The desktop file and the icon in `data/` are
-not copied anywhere by the build.
+The build does not install anything. To get the menu entry, copy the desktop file and
+the icon in `data/` to `~/.local/share/applications` and
+`~/.local/share/icons/hicolor/scalable/apps`.
 
 ---
 
@@ -202,7 +217,7 @@ in Preferences. Myne looks for the program in `PATH` when it starts and whenever
 the command changes.
 
 **The preview shows an error about pdfium.** The library was not found. Put it
-next to the executable, or install it where the system looks for libraries.
+next to the executable, or in `/usr/lib/myne`, where the packages put it.
 
 **A message in the log has no file or line.** groff did not give one. troff
 leaves out the location when, for instance, a `.so` on the last line of a file
