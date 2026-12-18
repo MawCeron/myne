@@ -945,14 +945,9 @@ impl App {
         let pill = container(bar).padding([4, 10]).style(move |_| container::Style {
             background: Some(p.bg.into()),
             border: iced::Border { color: p.border, width: 1.0, radius: 8.0.into() },
-            shadow: iced::Shadow {
-                color: Color { a: 0.35, ..Color::BLACK },
-                offset: iced::Vector::new(0.0, 2.0),
-                blur_radius: 10.0,
-            },
             ..container::Style::default()
         });
-        container(pill).width(Fill).height(Fill).padding(16).align_x(Center).align_y(iced::alignment::Vertical::Bottom).into()
+        container(theme::halo(pill, 8.0)).width(Fill).height(Fill).padding(12).align_x(Center).align_y(iced::alignment::Vertical::Bottom).into()
     }
 
     fn status_bar(&self, p: &Palette) -> Element<'_, Message> {

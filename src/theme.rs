@@ -116,6 +116,22 @@ pub fn link(p: Palette) -> impl Fn(&Theme, button::Status) -> button::Style {
     }
 }
 
+/// A soft dark halo around a floating panel with rounded corners of `radius`. The renderer's blurred shadow
+/// paints over what is behind and leaves a dark smear, so the halo is a few rounded layers stacked instead.
+pub fn halo<'a, M: 'a>(panel: impl Into<Element<'a, M>>, radius: f32) -> Element<'a, M> {
+    let layer = |content: Element<'a, M>, reach: f32, alpha: f32| -> Element<'a, M> {
+        container(content)
+            .padding(4)
+            .style(move |_| container::Style {
+                background: Some(Color { a: alpha, ..Color::BLACK }.into()),
+                border: border::rounded(radius + reach),
+                ..container::Style::default()
+            })
+            .into()
+    };
+    layer(layer(layer(panel.into(), 4.0, 0.10), 8.0, 0.08), 12.0, 0.06)
+}
+
 /// A bare icon, for headings.
 pub fn glyph<'a, M: 'a>(bytes: &'static [u8], color: Color) -> Element<'a, M> {
     svg(svg::Handle::from_memory(bytes)).width(16).height(16).style(move |_, _| svg::Style { color: Some(color) }).into()
