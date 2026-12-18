@@ -453,7 +453,12 @@ impl App {
                 return doc.preview.update(message).map(move |m| Message::Preview(id, m));
             }
             Message::Log(log::Message::Clear) => self.doc_mut().log.clear(),
-            Message::Log(log::Message::Copy) => return iced::clipboard::write(self.doc().log.as_text()),
+            Message::Log(log::Message::Copy) => {
+                let text = self.doc().log.as_text();
+                // the status bar says it was done
+                self.doc_mut().say(i18n::t(Key::LogCopied).to_owned(), false);
+                return iced::clipboard::write(text);
+            }
             Message::Log(log::Message::Jump(line)) => {
                 let at = Position::new(line.saturating_sub(1) as usize, 0);
                 let click = code_view::Action::Click { at, extend: false, upstream: false };
