@@ -1707,6 +1707,7 @@ dependencies = [
  "dirs",
  "iced",
  "libc",
+ "mundy",
  "pdfium-render",
  "regex",
  "rfd",

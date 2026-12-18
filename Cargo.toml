@@ -23,6 +23,7 @@ unicode-width = "0.2"
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
 libc = "0.2"
+mundy = { version = "0.2", default-features = false, features = ["accent-color", "async-io"] }
 
 [profile.release]
 lto = true

@@ -64,6 +64,8 @@ pub struct App {
     over_controls: bool,
     /// The tab the pointer is over.
     hovered_tab: Option<u64>,
+    accent: Option<iced::Color>,
+    focused: bool,
     /// The bar under the tabs, when one is open.
     bar: Bar,
     /// A question the window is waiting on; nothing behind it takes input meanwhile.
@@ -147,6 +149,10 @@ pub enum Message {
     Edit(code_view::Action),
     Scrolled { x: f32, y: f32, width: f32, height: f32 },
     ThemeChanged(Mode),
+    /// The system's accent colour, when it has one.
+    Accent(Option<iced::Color>),
+    /// Whether the window is the one in use.
+    Focus(bool),
     Open,
     Opened(Vec<PathBuf>),
     /// The folder picked for the font path, if one was.
@@ -244,6 +250,8 @@ impl App {
             controls_frame: None,
             over_controls: false,
             hovered_tab: None,
+            accent: None,
+            focused: true,
             bar: Bar::Closed,
             modal: None,
             waiting: None,
@@ -296,11 +304,14 @@ impl App {
     pub fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
             iced::system::theme_changes().map(Message::ThemeChanged),
+            iced::Subscription::run(accent_changes),
             iced::window::close_requests().map(|_| Message::Quit),
             iced::window::resize_events().map(|(_, size)| Message::Window(size.width)),
             iced::event::listen_with(|event, _status, _window| match event {
                 iced::Event::Keyboard(keyboard::Event::ModifiersChanged(m)) => Some(Message::Command(m.command())),
                 iced::Event::Window(iced::window::Event::Rescaled(factor)) => Some(Message::Scale(factor)),
+                iced::Event::Window(iced::window::Event::Focused) => Some(Message::Focus(true)),
+                iced::Event::Window(iced::window::Event::Unfocused) => Some(Message::Focus(false)),
                 iced::Event::Keyboard(keyboard::Event::KeyPressed {
                     key: KeyPress::Named(keyboard::key::Named::Escape),
                     ..
@@ -364,6 +375,8 @@ impl App {
             }
             Message::Scrolled { x, y, width, height } => self.doc_mut().viewport = (x, y, width, height),
             Message::ThemeChanged(mode) => self.mode = mode,
+            Message::Accent(color) => self.accent = color,
+            Message::Focus(on) => self.focused = on,
             Message::Open => return Task::perform(pick_open(), Message::Opened),
             Message::Opened(paths) => {
                 let mut tasks = Vec::new();
@@ -1015,7 +1028,11 @@ impl App {
             ]
             .align_y(Center);
             let body = column![
-                container(Space::new().height(2)).width(Fill).style(fill(if on { p.dim } else { iced::Color::TRANSPARENT })),
+                container(Space::new().height(2)).width(Fill).style(fill(match (on, self.focused, self.accent) {
+                    (false, ..) => iced::Color::TRANSPARENT,
+                    (true, true, Some(accent)) => accent,
+                    _ => p.dim,
+                })),
                 footed(tab.into(), if on { p.bg } else { p.surface }, TAB_HEIGHT - 2.0),
             ];
             // the whole tab answers to the pointer, not each of its buttons
@@ -1158,6 +1175,14 @@ fn bare(p: Palette) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
 }
 
 /// A plain block of colour.
+/// The system's accent colour now and whenever the user changes it.
+fn accent_changes() -> impl iced::futures::Stream<Item = Message> {
+    use iced::futures::StreamExt;
+    mundy::Preferences::stream(mundy::Interest::AccentColor).map(|preferences| {
+        Message::Accent(preferences.accent_color.0.map(|c| iced::Color::from_rgb(c.red as f32, c.green as f32, c.blue as f32)))
+    })
+}
+
 fn flat(color: iced::Color) -> impl Fn(&iced::Theme) -> container::Style {
     move |_| container::Style { background: Some(color.into()), ..container::Style::default() }
 }
