@@ -148,6 +148,8 @@ pub enum Message {
     Window(f32),
     /// Whether the command key (Ctrl) is held: the wheel zooms then.
     Command(bool),
+    /// Scroll to the next (`true`) or previous page of the preview.
+    Page(bool),
     FindOpen,
     GotoOpen,
     BarInput(String),
@@ -440,6 +442,14 @@ impl App {
                 return self.fit_previews();
             }
             Message::Command(held) => self.command_held = held,
+            Message::Page(forward) => {
+                if let Some(y) = self.doc().preview.page_target(forward) {
+                    return iced::widget::operation::scroll_to(
+                        preview::scroll_id(),
+                        scrollable::AbsoluteOffset { x: None, y: Some(y) },
+                    );
+                }
+            }
             Message::FindOpen => {
                 let seed = self.doc().editor.selected_text().filter(|t| !t.contains('\n')).unwrap_or_default();
                 self.bar = Bar::Find(seed);
@@ -847,12 +857,26 @@ impl App {
             button(text(label).size(13)).padding([0, 6]).on_press(Message::Zoom(message)).style(theme::link(p))
         };
         let doc = self.doc();
+        let page_controls = row![
+            button(text("‹").size(14)).padding([0, 6]).on_press(Message::Page(false)).style(theme::link(p)),
+            text(match doc.preview.current_page() {
+                0 => "– / –".to_owned(),
+                page => format!("{page} / {}", doc.preview.page_count()),
+            })
+            .size(13)
+            .color(p.dim)
+            .width(Length::Fixed(56.0))
+            .align_x(Center),
+            button(text("›").size(14)).padding([0, 6]).on_press(Message::Page(true)).style(theme::link(p)),
+        ]
+        .align_y(Center);
         let (line, column) = doc.cursor_position();
         let bar = row![
             theme::icon(p, theme::action!("help"), i18n::t(Key::Shortcuts), Some(Message::ShowHelp)),
             text(&doc.status).size(13).color(if doc.status_error { p.error } else { p.dim }),
             Space::new().width(Fill),
             text(format!("Ln {line}, Col {column}")).size(13).color(p.dim).width(Length::Fixed(110.0)).align_x(iced::alignment::Horizontal::Right),
+            page_controls,
             theme::separator(p),
             zoom("−".into(), preview::Message::ZoomOut),
             button(text(format!("{}%", doc.preview.zoom_percent())).size(13).width(Fill).align_x(Center))

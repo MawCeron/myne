@@ -100,6 +100,31 @@ impl Preview {
         self.view.0
     }
 
+    pub fn page_count(&self) -> usize {
+        self.sizes.len()
+    }
+
+    /// The page in the middle of the view, from 1; 0 when there is no document.
+    pub fn current_page(&self) -> usize {
+        if self.sizes.is_empty() {
+            return 0;
+        }
+        let heights = self.heights();
+        let tops = page_tops(&heights);
+        let middle = self.view.0 + self.view.1 / 2.0;
+        tops.iter().rposition(|&t| t <= middle).map_or(1, |i| i + 1)
+    }
+
+    /// Where to scroll to start the page before or after the current one, if there is one.
+    pub fn page_target(&self, forward: bool) -> Option<f32> {
+        let page = self.current_page();
+        let target = if forward { page + 1 } else { page.checked_sub(1)? };
+        if target == 0 || target > self.sizes.len() {
+            return None;
+        }
+        Some((page_tops(&self.heights())[target - 1] - GAP).max(0.0))
+    }
+
     pub fn zoom_percent(&self) -> u32 {
         (self.zoom * 100.0).round() as u32
     }
@@ -390,5 +415,21 @@ mod tests {
             let _ = p.update(Message::ZoomOut);
         }
         assert_eq!(p.zoom, ZOOM_MIN);
+    }
+
+    #[test]
+    fn the_page_in_the_middle_is_current_and_paging_moves_by_one() {
+        let mut p = Preview::new();
+        p.sizes = vec![(612.0, 792.0); 3];
+        p.view = (0.0, 800.0);
+        assert_eq!(p.current_page(), 1);
+        assert_eq!(p.page_target(false), None);
+        let next = p.page_target(true).unwrap();
+        p.view = (next, 800.0);
+        assert_eq!(p.current_page(), 2);
+        assert!(p.page_target(false).is_some());
+        p.view = (1e6, 800.0);
+        assert_eq!(p.current_page(), 3);
+        assert_eq!(p.page_target(true), None);
     }
 }
