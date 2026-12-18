@@ -219,6 +219,13 @@ pub fn build_argv(
     Ok(argv)
 }
 
+/// The `fonts` folder (the one that holds `devpdf/`) of the project a document belongs to: the first of its
+/// folder and the ones above it that has one. groff reads fonts only from its own description files, so a
+/// document that uses a family of its own needs that folder in `GROFF_FONT_PATH`.
+pub fn project_fonts(dir: &Path) -> Option<PathBuf> {
+    dir.ancestors().map(|d| d.join("fonts")).find(|f| f.join("devpdf").is_dir())
+}
+
 /// Returns the program of the command line, if it can be found in `PATH`
 /// (or, for a path, if it exists).
 #[allow(dead_code)] // the missing-compiler notice comes with the preferences
@@ -343,6 +350,14 @@ pub fn run(
     let tmp = temp_path(dir, stem);
 
     let mut command = Command::new(&argv[0]);
+    if let Some(fonts) = project_fonts(dir) {
+        // the project's fonts first, then whatever the environment already had
+        let mut paths = vec![fonts];
+        paths.extend(std::env::var_os("GROFF_FONT_PATH").iter().flat_map(std::env::split_paths));
+        if let Ok(joined) = std::env::join_paths(paths) {
+            command.env("GROFF_FONT_PATH", joined);
+        }
+    }
     command
         .args(&argv[1..])
         .current_dir(dir)
@@ -673,5 +688,17 @@ mod tests {
             pdf_path(Path::new("/tmp/doc.mom")),
             PathBuf::from("/tmp/doc.pdf")
         );
+    }
+
+    #[test]
+    fn the_fonts_of_a_project_are_found_from_a_document_below_them() {
+        let root = std::env::temp_dir().join(format!("myne-fonts-{}", std::process::id()));
+        let below = root.join("cv").join("es");
+        std::fs::create_dir_all(root.join("fonts").join("devpdf")).unwrap();
+        std::fs::create_dir_all(&below).unwrap();
+        assert_eq!(project_fonts(&below), Some(root.join("fonts")));
+        std::fs::remove_dir_all(root.join("fonts").join("devpdf")).unwrap();
+        assert_eq!(project_fonts(&below), None);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
