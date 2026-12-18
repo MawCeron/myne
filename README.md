@@ -91,7 +91,7 @@ A compilation that produces no PDF keeps the previous one on screen and says so 
 
 ## Installation
 
-Each release on the [releases page](https://github.com/MawCeron/myne/releases) has three files for x86-64 Linux, plus `SHA256SUMS`. All of them carry pdfium, so the preview works at once. None carries groff: install it to compile documents.
+Each release on the [releases page](https://github.com/MawCeron/myne/releases) has three files for x86-64 Linux, plus `SHA256SUMS`. All of them carry pdfium, so the preview works at once. The `.deb` and the `.rpm` ask your package manager for groff and install it if it is missing; the archive does not, so install groff yourself.
 
 <details open>
 <summary><strong>Debian, Ubuntu</strong></summary>
@@ -109,7 +109,7 @@ sudo apt install ./myne_0.1.0-1_amd64.deb
 sudo dnf install ./myne-0.1.0-1.x86_64.rpm
 ```
 
-On other RPM systems, install groff first.
+The package asks for `groff-perl`, the name Fedora gives to the part of groff that has `pdfmom`. On a system that names it differently, use the archive.
 
 </details>
 

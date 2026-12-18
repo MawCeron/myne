@@ -128,6 +128,10 @@ matches the version in `Cargo.toml`, downloads pdfium, builds a release binary a
 publishes them with a `SHA256SUMS` file. A tag with a hyphen, like `v0.1.0-rc1`, is marked as
 a pre-release. The file lists of the two packages are in `Cargo.toml`.
 
+The workflow runs on `ubuntu-22.04` and not on `ubuntu-latest`. The binary needs the glibc of the
+system that built it, and the `.deb` and `.rpm` record that as a minimum, so a newer runner would
+leave out every older distribution. Move to a newer runner only when 22.04 stops being offered.
+
 pdfium comes from [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries). The
 workflow pins one release and checks its SHA-256, both in the `env` block at the top. To
 update, change the two values; GitHub shows the digest of each asset on the release page.
