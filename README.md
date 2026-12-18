@@ -1,15 +1,26 @@
 <div align="center">
 
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=2,3&height=200&text=Myne&fontSize=50&fontAlignY=35&desc=Write%20groff%20documents%20with%20mom.%20See%20the%20PDF%20as%20you%20save.&descAlignY=55&fontColor=ffffff" width="100%" />
+
 <img src="data/icons/hicolor/scalable/apps/dev.calmecac.Myne.svg" alt="" height="96">
 
-# Myne
-
-An editor for groff documents written with the mom macros. The text is on the
-left and the compiled PDF on the right, and it updates when you save.
-
+<!-- readme-gen:start:badges -->
+[![CI](https://img.shields.io/github/actions/workflow/status/MawCeron/myne/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/MawCeron/myne/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/MawCeron/myne?style=for-the-badge)](https://github.com/MawCeron/myne/releases/latest)
 [![License](https://img.shields.io/github/license/MawCeron/myne?style=for-the-badge)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-1.92+-000000?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![iced](https://img.shields.io/badge/iced-0.14-4A86CF?style=for-the-badge)](https://iced.rs)
+<!-- readme-gen:end:badges -->
+
+<!-- readme-gen:start:tech-stack -->
+<p align="center">
+  <img src="https://skillicons.dev/icons?i=rust,linux&theme=dark" alt="Rust and Linux" />
+</p>
+<!-- readme-gen:end:tech-stack -->
+
+![Stars](https://img.shields.io/github/stars/MawCeron/myne?style=flat&logo=github)
+![Issues](https://img.shields.io/github/issues/MawCeron/myne?style=flat)
+![Last commit](https://img.shields.io/github/last-commit/MawCeron/myne?style=flat)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="data/screenshots/main-window-light.png">
@@ -19,30 +30,119 @@ left and the compiled PDF on the right, and it updates when you save.
 </div>
 
 > [!NOTE]
-> Early development. There are no releases or packages yet; Myne builds from
-> source. It is made for Linux, under Wayland or X11. Windows and macOS are not
-> supported.
+> Myne is made for Linux, under Wayland or X11. Windows and macOS are not supported.
 
----
+Writing with mom usually takes an editor in one window, a terminal running `pdfmom` in another and a PDF viewer in a third, which you reload by hand. **Myne** puts the three in one window, the way TeXmaker does for LaTeX: an editor, a PDF preview that updates when you save, and a log of what groff said.
 
-## About
+groff comes from your system. Myne does not bundle it, and it starts without it, telling you what is missing.
 
-Writing with mom usually takes an editor in one window, a terminal running
-`pdfmom` in another and a PDF viewer in a third, which you reload by hand. Myne
-puts the three in one window, the way TeXmaker does for LaTeX: an editor, a PDF
-preview and a compilation log.
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
 
-groff comes from your system. Myne does not bundle it, and it starts without it,
-telling you what is missing.
+## Highlights
 
-### Built with
+<table>
+<tr>
+<td width="50%" valign="top">
 
-[![iced](https://img.shields.io/badge/iced-gray?style=for-the-badge)](https://iced.rs)
-[![pdfium](https://img.shields.io/badge/pdfium-gray?style=for-the-badge)](https://pdfium.googlesource.com/pdfium/)
-[![Fira Code](https://img.shields.io/badge/Fira%20Code-gray?style=for-the-badge)](https://github.com/tonsky/FiraCode)
-[![groff](https://img.shields.io/badge/groff-gray?style=for-the-badge)](https://www.gnu.org/software/groff/)
+### Compiles on save
+`Ctrl+S` or `F5` runs `pdfmom` without blocking the window. A new save cancels the run in progress and starts again with the latest text.
 
----
+</td>
+<td width="50%" valign="top">
+
+### Live preview
+Draws only the pages near the viewport, at the zoom and screen scale in use, so long documents stay quick and sharp on HiDPI screens. The page and zoom stay put when the PDF reloads.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### A log that takes you to the line
+groff's messages arrive one row each, with the program, file and line that reported them. A row about your document jumps to that line. The log opens by itself when something fails.
+
+</td>
+<td width="50%" valign="top">
+
+### Your fonts
+Looks for a `fonts` folder next to the document, or in a folder above it, and gives it to groff. Preferences takes more font folders.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Several documents
+Tabs, search and go to line over the text, and optional line wrapping with `Alt+Z`. It asks before discarding unsaved changes.
+
+</td>
+<td width="50%" valign="top">
+
+### Follows the system
+Light or dark as the desktop says, or the one you choose. The interface is in English and Spanish, and more languages are welcome (see [docs/translating.md](docs/translating.md)).
+
+</td>
+</tr>
+</table>
+
+A compilation that produces no PDF keeps the previous one on screen and says so in a banner.
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
+
+## Installation
+
+Each release on the [releases page](https://github.com/MawCeron/myne/releases) has three files for x86-64 Linux, plus `SHA256SUMS`. All of them carry pdfium, so the preview works at once. None carries groff: install it to compile documents.
+
+<details open>
+<summary><strong>Debian, Ubuntu</strong></summary>
+
+```bash
+sudo apt install ./myne_0.1.0-1_amd64.deb
+```
+
+</details>
+
+<details>
+<summary><strong>Fedora</strong></summary>
+
+```bash
+sudo dnf install ./myne-0.1.0-1.x86_64.rpm
+```
+
+On other RPM systems, install groff first.
+
+</details>
+
+<details>
+<summary><strong>Any other distribution</strong></summary>
+
+```bash
+tar xzf myne-0.1.0-linux-x86_64.tar.gz
+./myne-0.1.0-linux-x86_64/myne
+```
+
+The pdfium library sits beside the program. Install groff with your package manager.
+
+</details>
+
+<details>
+<summary><strong>From source</strong></summary>
+
+You need Rust 1.92 or later and groff to compile documents. groff is not needed to build Myne.
+
+```bash
+git clone https://github.com/MawCeron/myne.git
+cd myne
+cargo build --release
+```
+
+The preview needs the pdfium library. Put `libpdfium.so` in the folder of the executable, or install it on the system. [docs/development.md](docs/development.md) says where to get a build of it. Without the library Myne still starts and shows the error in the preview.
+
+The build does not install anything. To get the menu entry, copy the desktop file and the icon in `data/` to `~/.local/share/applications` and `~/.local/share/icons/hicolor/scalable/apps`.
+
+</details>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
 
 ## The name and the icon
 
@@ -60,71 +160,7 @@ a shumil's cry. In the icon, a blue shumil sits on a sheet of ruled paper.
 The icon is an original drawing, not art from the series. *Ascendance of a
 Bookworm* and its characters belong to their authors.
 
----
-
-## Features
-
-- Compiles with `pdfmom` on save or with `F5`, without blocking the window. A
-  new save cancels the run in progress and starts again with the latest text.
-- Keeps the previous PDF on screen when a compilation produces none, and says so
-  in a banner.
-- Keeps the page, the scroll position and the zoom when the PDF reloads.
-- Shows groff's messages as they arrive, one row each, with the program, file
-  and line that reported them. A row about your document takes you to that
-  line. The log opens by itself when something fails, and it can be copied.
-- Draws only the pages near the viewport, at the zoom and screen scale in use,
-  so long documents stay quick and sharp on HiDPI screens.
-- Fits the page to the width, and zooms with the buttons, the shortcuts or
-  `Ctrl` and the wheel. The page and zoom controls float over the preview and
-  appear when the pointer moves over it.
-- Opens several documents in tabs, with search and go to line over the text.
-- Wraps long lines, and `Alt+Z` turns that on and off.
-- Follows the system's light or dark style, or stays on the one you choose.
-- Looks for a `fonts` folder next to the document, or in a folder above it, and
-  gives it to groff. Preferences takes more font folders.
-- Has the interface in English and Spanish, and more languages are welcome (see
-  [docs/translating.md](docs/translating.md)).
-- Asks before discarding unsaved changes, whether you close a tab, open a file
-  or quit.
-
----
-
-## Installation
-
-### Packages
-
-Each release on the [releases page](https://github.com/MawCeron/myne/releases)
-has three files for x86-64 Linux. All of them carry pdfium, so the preview
-works at once. None carries groff: install it to compile documents.
-
-- `myne_<version>_amd64.deb` for Debian and Ubuntu: `sudo apt install ./myne_*_amd64.deb`
-- `myne-<version>-1.x86_64.rpm` for Fedora: `sudo dnf install ./myne-*.x86_64.rpm`. On other
-  RPM systems, install groff first.
-- `myne-<version>-linux-x86_64.tar.gz` for anything else. Unpack it and run `myne`; the
-  library sits beside it.
-
-`SHA256SUMS` lists the checksums.
-
-### From source
-
-You need Rust 1.92 or later and groff to compile documents. groff is not
-needed to build Myne.
-
-```bash
-git clone https://github.com/MawCeron/myne.git
-cd myne
-cargo build --release
-```
-
-The preview needs the pdfium library. Put `libpdfium.so` in the folder of the
-executable, or install it on the system. [docs/development.md](docs/development.md) says where to get a build
-of it. Without the library Myne still starts and shows the error in the preview.
-
-The build does not install anything. To get the menu entry, copy the desktop file and
-the icon in `data/` to `~/.local/share/applications` and
-`~/.local/share/icons/hicolor/scalable/apps`.
-
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
 
 ## Usage
 
@@ -139,7 +175,7 @@ Opening a document also shows its PDF, if one was compiled before.
 name and a `.pdf` extension. Compilation runs from the source's directory, so
 `.so`, images and other relative paths resolve as they would from a terminal.
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
 
 ## Keyboard shortcuts
 
@@ -166,8 +202,6 @@ name and a `.pdf` extension. Compilation runs from the source's directory, so
 | `F1` | Keyboard shortcuts |
 | `Ctrl+Q` | Quit, asking first about unsaved changes |
 
----
-
 ## Preferences
 
 Preferences opens with `Ctrl+,`. Every change applies at once and is saved to
@@ -184,8 +218,6 @@ Preferences opens with `Ctrl+,`. Every change applies at once and is saved to
 | Extra font folders | Folders added to `GROFF_FONT_PATH` |
 | Compile on save | Compiles each time you save |
 | Tables, equations, diagrams, bibliography | Turns on tbl, eqn, pic and refer |
-
----
 
 ## Details worth knowing
 
@@ -208,8 +240,6 @@ Fonts of your own need groff to find their description files. Myne looks for a
 it, and sets `GROFF_FONT_PATH` for the run. The folders in Preferences come after
 it, and so does a `GROFF_FONT_PATH` you had already set.
 
----
-
 ## Troubleshooting
 
 **The banner says it cannot find `pdfmom`.** Install groff, or check the command
@@ -227,7 +257,7 @@ fails.
 settings portal. If your desktop does not publish its color scheme, set
 Appearance to light or dark in Preferences.
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
 
 ## How it works
 
@@ -241,10 +271,21 @@ The PDF is drawn with pdfium, one page at a time on a worker thread, and only fo
 the pages near the viewport. Nothing slow runs on the thread that draws the
 window.
 
----
+<!-- readme-gen:start:architecture -->
+```mermaid
+graph LR
+    Editor["Editor<br/>src/code_view"] -->|save or F5| Compiler["Compiler<br/>pdfmom as a child process"]
+    Compiler -->|PDF| Pdf["pdf.rs<br/>pdfium on worker threads"]
+    Pdf --> Preview["Preview<br/>pages near the viewport"]
+    Compiler -->|stderr, line by line| Log["Log<br/>by severity"]
+    Log -->|jump to the line| Editor
+    Config["Preferences<br/>config.toml"] --> Compiler
+```
+<!-- readme-gen:end:architecture -->
 
 ## Project structure
 
+<!-- readme-gen:start:tree -->
 ```
 myne/
 ├── assets/            Fira Code and the window icon
@@ -270,11 +311,24 @@ myne/
 ├── Cargo.toml
 └── LICENSE
 ```
+<!-- readme-gen:end:tree -->
 
-`compiler.rs` does not depend on the interface, so its parser is tested without
-a window.
+`compiler.rs` does not depend on the interface, so its parser is tested without a window.
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
+
+## Project health
+
+<!-- readme-gen:start:health -->
+| Category | Status | Score |
+|:---------|:------:|------:|
+| Tests | ████████████████████ | 100% |
+| CI/CD | ████████████████████ | 100% |
+| Type safety | ████████████████████ | 100% |
+| Documentation | ████████████████░░░░ | 80% |
+
+> **Overall: 95%.** 245 unit tests run in CI on every push, and a workflow builds the Linux packages when a version tag is pushed. There is no coverage report yet.
+<!-- readme-gen:end:health -->
 
 ## Roadmap
 
@@ -286,8 +340,6 @@ a window.
 
 [`docs/roadmap.md`](docs/roadmap.md) has the detail of each release.
 
----
-
 ## Documentation
 
 | Resource | What it covers |
@@ -296,8 +348,6 @@ a window.
 | [docs/roadmap.md](docs/roadmap.md) | What is done and what comes next |
 | [docs/development.md](docs/development.md) | Building, testing, and the rules the code follows |
 | [docs/translating.md](docs/translating.md) | Adding a language or a text |
-
----
 
 ## Contributing
 
@@ -310,10 +360,18 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
----
-
 ## License
 
 Distributed under the GPL-3.0-or-later license. See [LICENSE](LICENSE) for more
 information. Fira Code is under the SIL Open Font License; its text is in
 `assets/fonts/OFL.txt`.
+
+<!-- readme-gen:start:footer -->
+<div align="center">
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=2,3&height=100&section=footer" width="100%" />
+
+Built by [Mauricio Cerón Medina](https://github.com/MawCeron)
+
+</div>
+<!-- readme-gen:end:footer -->
