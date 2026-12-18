@@ -188,7 +188,10 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
         Some(error) => form.push(text(error).size(13).color(p.error)),
         None => form,
     };
-    column![top, scrollable(container(form).padding(32).center_x(Fill)).height(Fill)].into()
+    column![top, scrollable(container(form).padding(32).center_x(Fill))
+            .direction(scrollable::Direction::Vertical(theme::rail()))
+            .style(move |_, status| theme::thin(&p, status))
+            .height(Fill)].into()
 }
 
 #[cfg(test)]

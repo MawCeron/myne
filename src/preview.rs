@@ -15,7 +15,7 @@ use iced::{Color, Element, Fill, Task};
 use crate::i18n::{self, Key};
 use crate::blocking;
 use crate::pdf;
-use crate::theme::Palette;
+use crate::theme::{self, Palette};
 
 /// Space between pages and around them, in pixels.
 pub fn scroll_id() -> iced::widget::Id {
@@ -260,9 +260,10 @@ impl Preview {
         let area = scrollable(pages)
             .id(scroll_id())
             .direction(scrollable::Direction::Both {
-                vertical: scrollable::Scrollbar::new(),
-                horizontal: scrollable::Scrollbar::new(),
+                vertical: theme::rail(),
+                horizontal: theme::rail(),
             })
+            .style(move |_, status| theme::thin(&p, status))
             .on_scroll(|v| Message::Scrolled {
                 y: v.absolute_offset().y,
                 height: v.bounds().height,

@@ -142,7 +142,11 @@ pub fn view<'a, M: Clone + 'a>(p: &Palette, back: M) -> Element<'a, M> {
                 .max_width(460)
                 .into()
         };
-        scrollable(container(page).padding(32).center_x(Fill)).height(Fill).into()
+        scrollable(container(page).padding(32).center_x(Fill))
+            .direction(scrollable::Direction::Vertical(theme::rail()))
+            .style(move |_, status| theme::thin(&p, status))
+            .height(Fill)
+            .into()
     });
     column![top, body].into()
 }

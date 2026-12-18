@@ -7,7 +7,7 @@
 
 use iced::theme::Mode;
 use iced::overlay::menu;
-use iced::widget::{button, checkbox, container, pick_list, svg, text, text_input, tooltip};
+use iced::widget::{button, checkbox, container, pick_list, scrollable, svg, text, text_input, tooltip};
 use iced::{Border, Color, Element, Theme, border};
 
 /// The bytes of one of the icons in `data/icons/hicolor/scalable/actions`.
@@ -270,6 +270,39 @@ pub fn separator<'a, Message: 'a>(p: Palette) -> iced::Element<'a, Message> {
     container(iced::widget::Space::new().width(1.0).height(14.0))
         .style(move |_| container::Style { background: Some(p.border.into()), ..container::Style::default() })
         .into()
+}
+
+const SCROLLBAR: f32 = 8.0;
+
+pub fn rail() -> scrollable::Scrollbar {
+    // a margin so the thumb does not touch the divider and read as part of the preview beside it
+    scrollable::Scrollbar::new().width(SCROLLBAR).scroller_width(SCROLLBAR - 3.0).margin(1)
+}
+
+/// The rail is invisible until the pointer is over the scrolled area.
+pub fn thin(p: &Palette, status: scrollable::Status) -> scrollable::Style {
+    let shown = !matches!(status, scrollable::Status::Active { .. });
+    let rail = scrollable::Rail {
+        background: None,
+        border: border::rounded(0),
+        scroller: scrollable::Scroller {
+            // darker than the panels around it in both themes, so it reads as a thumb and not as a panel
+            background: if shown { iced::Color { a: 0.55, ..p.dim } } else { iced::Color::TRANSPARENT }.into(),
+            border: border::rounded(2),
+        },
+    };
+    scrollable::Style {
+        container: iced::widget::container::Style::default(),
+        vertical_rail: rail,
+        horizontal_rail: rail,
+        gap: None,
+        auto_scroll: scrollable::AutoScroll {
+            background: p.bg.into(),
+            border: border::rounded(0),
+            shadow: iced::Shadow::default(),
+            icon: p.dim,
+        },
+    }
 }
 
 #[cfg(test)]

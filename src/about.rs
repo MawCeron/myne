@@ -70,5 +70,11 @@ pub fn view<'a, M: Clone + 'a>(p: &Palette, back: M, open: fn(&'static str) -> M
         border: iced::Border { color: p.border, width: 1.0, radius: 10.0.into() },
         ..container::Style::default()
     });
-    column![top, container(scrollable(container(card).padding(32).center_x(Fill))).height(Fill).center_y(Fill)].into()
+    column![top, container(
+            scrollable(container(card).padding(32).center_x(Fill))
+                .direction(scrollable::Direction::Vertical(theme::rail()))
+                .style(move |_, status| theme::thin(&p, status)),
+        )
+        .height(Fill)
+        .center_y(Fill)].into()
 }

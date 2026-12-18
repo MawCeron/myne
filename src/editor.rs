@@ -2,12 +2,12 @@
 //! The text area inside a scrollable, and where to scroll to keep the cursor in view.
 
 use iced::widget::{Id, scrollable};
-use iced::{Element, Font, Length, border};
+use iced::{Element, Font, Length};
 
 use crate::app::Message;
 use crate::code_view::{CodeView, Editor, Style, widget::PAD as VIEW_PAD};
 use crate::syntax::Syntax;
-use crate::theme::Palette;
+use crate::theme::{self, Palette};
 
 pub const FONT_SIZE: f32 = 15.0;
 pub const LINE_HEIGHT: f32 = 21.0;
@@ -15,7 +15,6 @@ pub const LINE_HEIGHT: f32 = 21.0;
 pub const CHAR_WIDTH: f32 = FONT_SIZE * 0.6;
 /// Space around the text, inside the scrolled area.
 pub const PAD: f32 = VIEW_PAD;
-const SCROLLBAR: f32 = 8.0;
 
 pub const FONT: Font = Font::with_name("Fira Code");
 
@@ -81,9 +80,9 @@ pub fn view<'a>(editor: &'a Editor, p: &Palette, wrap: bool, gutter: bool, keys:
             .height(Length::Fill)
             .direction(if wrap {
                 // the bar takes its own strip instead of floating over the end of the rows
-                scrollable::Direction::Vertical(rail().spacing(4))
+                scrollable::Direction::Vertical(theme::rail().spacing(4))
             } else {
-                scrollable::Direction::Both { vertical: rail(), horizontal: rail() }
+                scrollable::Direction::Both { vertical: theme::rail(), horizontal: theme::rail() }
             })
             .on_scroll(|v| Message::Scrolled {
                 x: v.absolute_offset().x,
@@ -91,44 +90,13 @@ pub fn view<'a>(editor: &'a Editor, p: &Palette, wrap: bool, gutter: bool, keys:
                 width: v.bounds().width,
                 height: v.bounds().height,
             })
-            .style(move |_, status| thin(&p, status)),
+            .style(move |_, status| theme::thin(&p, status)),
     )
     .style(move |_| iced::widget::container::Style {
         background: Some(p.bg.into()),
         ..Default::default()
     })
     .into()
-}
-
-fn rail() -> scrollable::Scrollbar {
-    // a margin so the thumb does not touch the divider and read as part of the preview beside it
-    scrollable::Scrollbar::new().width(SCROLLBAR).scroller_width(SCROLLBAR - 3.0).margin(1)
-}
-
-/// The rail is invisible until the pointer is over the editor.
-fn thin(p: &Palette, status: scrollable::Status) -> scrollable::Style {
-    let shown = !matches!(status, scrollable::Status::Active { .. });
-    let rail = scrollable::Rail {
-        background: None,
-        border: border::rounded(0),
-        scroller: scrollable::Scroller {
-            // darker than the panels around it in both themes, so it reads as a thumb and not as a panel
-            background: if shown { iced::Color { a: 0.55, ..p.dim } } else { iced::Color::TRANSPARENT }.into(),
-            border: border::rounded(2),
-        },
-    };
-    scrollable::Style {
-        container: iced::widget::container::Style::default(),
-        vertical_rail: rail,
-        horizontal_rail: rail,
-        gap: None,
-        auto_scroll: scrollable::AutoScroll {
-            background: p.bg.into(),
-            border: border::rounded(0),
-            shadow: iced::Shadow::default(),
-            icon: p.dim,
-        },
-    }
 }
 
 #[cfg(test)]

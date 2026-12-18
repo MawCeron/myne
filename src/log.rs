@@ -133,7 +133,14 @@ impl Log {
         .align_y(iced::Center);
         // the header is a bar of its own, over a body in the colour of the page
         let header = container(top).width(Fill).style(theme::bar(p));
-        let body = container(scrollable(rows).anchor_bottom().width(Fill).height(Fill))
+        let body = container(
+            scrollable(rows)
+                .anchor_bottom()
+                .direction(scrollable::Direction::Vertical(theme::rail()))
+                .style(move |_, status| theme::thin(&p, status))
+                .width(Fill)
+                .height(Fill),
+        )
             .width(Fill)
             .height(Fill)
             .style(move |_| container::Style { background: Some(p.bg.into()), ..container::Style::default() });
