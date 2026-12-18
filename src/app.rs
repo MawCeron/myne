@@ -1004,14 +1004,17 @@ impl App {
             .align_y(Center);
             let body = column![
                 container(Space::new().height(2)).width(Fill).style(fill(if on { p.dim } else { iced::Color::TRANSPARENT })),
-                footed(tab.into(), if on { p.bg } else { p.border }, TAB_HEIGHT - 2.0),
+                footed(tab.into(), if on { p.bg } else { p.surface }, TAB_HEIGHT - 2.0),
             ];
             // the whole tab answers to the pointer, not each of its buttons
             let shade = if on { p.bg } else if self.hovered_tab == Some(doc.id) { p.hover } else { p.surface };
             let body = container(body).width(Length::Fixed(TAB_WIDTH)).height(TAB_HEIGHT).clip(true).style(fill(shade));
             let body = iced::widget::mouse_area(body).on_enter(Message::HoverTab(Some(doc.id))).on_exit(Message::HoverTab(None));
             bar = bar.push(body);
-            bar = bar.push(container(Space::new().width(1)).height(TAB_HEIGHT).style(fill(p.border)));
+            // a hairline only between two tabs that are both closed; the open one needs none
+            let next_closed = at + 1 != self.active && at + 1 < self.docs.len();
+            let line = if !on && next_closed { p.border } else { p.surface };
+            bar = bar.push(container(Space::new().width(1)).height(TAB_HEIGHT).style(fill(line)));
         }
         // the + hugs the last tab: a small square button with a hairline and softened corners
         let plus = button(text("+").size(14).width(Fill).align_x(Center))
@@ -1025,8 +1028,8 @@ impl App {
                 border: iced::Border { color: p.border, width: 1.0, radius: 3.0.into() },
                 ..button::Style::default()
             });
-        bar = bar.push(container(footed(container(plus).padding([0, 6]).into(), p.border, TAB_HEIGHT)).height(TAB_HEIGHT));
-        bar = bar.push(container(footed(Space::new().into(), p.border, TAB_HEIGHT)).width(Fill).height(TAB_HEIGHT));
+        bar = bar.push(container(footed(container(plus).padding([0, 6]).into(), p.surface, TAB_HEIGHT)).height(TAB_HEIGHT));
+        bar = bar.push(container(footed(Space::new().into(), p.surface, TAB_HEIGHT)).width(Fill).height(TAB_HEIGHT));
         container(bar).width(Fill).height(TAB_HEIGHT).style(fill(p.surface)).into()
     }
 
