@@ -467,8 +467,7 @@ fn keys(key: &Key, modifiers: Modifiers, text: Option<&str>, page: isize) -> Key
         Key::Named(Named::Backspace) => one(if word { Action::BackspaceWord } else { Action::Backspace }),
         Key::Named(Named::Delete) => one(if word { Action::DeleteWord } else { Action::Delete }),
         Key::Named(Named::Enter) => one(Action::Enter),
-        // Ctrl+Tab belongs to the application on every system, Cmd+Tab on macOS is the system's
-        Key::Named(Named::Tab) if modifiers.command() || modifiers.control() || select => Keys::Ignore,
+        Key::Named(Named::Tab) if modifiers.command() || select => Keys::Ignore,
         Key::Named(Named::Tab) => Keys::Actions(vec![Action::Insert(' '); TAB]),
         Key::Character(c) if modifiers.command() => match c.to_ascii_lowercase().as_str() {
             "a" => one(Action::SelectAll),

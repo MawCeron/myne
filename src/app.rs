@@ -1140,17 +1140,7 @@ impl App {
 /// Opens an address with the system's own program for it. A failure is not worth a message: the
 /// user sees nothing open.
 fn open_url(address: &str) {
-    let mut command = if cfg!(target_os = "macos") {
-        std::process::Command::new("open")
-    } else if cfg!(target_os = "windows") {
-        // ponytail: `start` is a cmd built-in; the empty title is its first argument
-        let mut c = std::process::Command::new("cmd");
-        c.args(["/C", "start", ""]);
-        c
-    } else {
-        std::process::Command::new("xdg-open")
-    };
-    let _ = command.arg(address).spawn();
+    let _ = std::process::Command::new("xdg-open").arg(address).spawn();
 }
 
 /// The look of the dividers of a pane grid.

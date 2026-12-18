@@ -2,7 +2,7 @@
 //! Runs `pdfmom` and parses the diagnostics groff writes to stderr.
 //!
 //! Plain `std`: no GUI toolkit, so the parser can be unit tested without a
-//! display and the module works on Linux, macOS and Windows.
+//! display.
 
 use crate::i18n::{self, Key};
 use std::ffi::{OsStr, OsString};
@@ -263,24 +263,12 @@ impl Job {
     }
 }
 
-#[cfg(unix)]
 fn kill_tree(pid: u32) {
     // SAFETY: plain syscall; the child was started as leader of its own
     // process group (`process_group(0)`), so `-pid` is that group.
     unsafe {
         libc::kill(-(pid as i32), libc::SIGTERM);
     }
-}
-
-// ponytail: taskkill ends the tree by walking parent ids; a Job Object would
-// also catch orphans. Switch if a stray groff process ever survives a cancel.
-#[cfg(windows)]
-fn kill_tree(pid: u32) {
-    let _ = Command::new("taskkill")
-        .args(["/PID", &pid.to_string(), "/T", "/F"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
 }
 
 #[derive(Debug, Clone)]
@@ -368,9 +356,8 @@ pub fn run(
         .stdin(Stdio::null())
         .stdout(Stdio::from(std::fs::File::create(&tmp)?))
         .stderr(Stdio::piped());
-    #[cfg(unix)]
+    // Own process group, so `Job::cancel` can kill pdfmom and its children.
     {
-        // Own process group, so `Job::cancel` can kill pdfmom and its children.
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
@@ -708,7 +695,6 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_pdf_that_came_out_is_a_success_even_with_errors_on_stderr() {
         let dir = std::env::temp_dir().join(format!("myne-run-{}", std::process::id()));

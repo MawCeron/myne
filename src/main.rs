@@ -27,7 +27,7 @@ pub const APP_ID: &str = "dev.calmecac.Myne";
 /// free of one the allocator starts serving such sizes from per-thread heaps that never give the
 /// memory back, and the resident size grows with every page seen. A fixed threshold keeps them in
 /// `mmap`, returned at once.
-// ponytail: glibc only; Windows and macOS have other allocators, measure there before adding anything.
+// ponytail: glibc only; other C libraries have other allocators, measure there before adding anything.
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 fn fix_big_allocations() {
     // SAFETY: plain call at the start of main, before any thread exists.
@@ -41,11 +41,8 @@ fn main() -> iced::Result {
     fix_big_allocations();
     i18n::set(i18n::Lang::configured(&config::Config::load().0.language));
     let path = std::env::args_os().nth(1).map(Into::into);
-    // the application id ties the window to its .desktop file; only the Linux backends have one
-    #[cfg(target_os = "linux")]
+    // the application id ties the window to its .desktop file
     let platform_specific = window::settings::PlatformSpecific { application_id: APP_ID.into(), ..Default::default() };
-    #[cfg(not(target_os = "linux"))]
-    let platform_specific = window::settings::PlatformSpecific::default();
     iced::application(move || app::App::new(path.clone()), app::App::update, app::App::view)
         .title(app::App::title)
         .theme(app::App::theme)

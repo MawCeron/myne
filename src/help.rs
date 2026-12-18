@@ -76,14 +76,9 @@ const APP: Section = Section {
     ],
 };
 
-/// The key as it is printed on a keyboard of this system.
-fn label(key: &str) -> &str {
-    if cfg!(target_os = "macos") && key == "Ctrl" { "⌘" } else { key }
-}
-
 /// One key, drawn like a key.
 fn cap<'a, M: 'a>(key: &str, p: Palette) -> Element<'a, M> {
-    container(text(label(key).to_owned()).size(12).font(editor::FONT))
+    container(text(key.to_owned()).size(12).font(editor::FONT))
         .padding([2, 7])
         .style(move |_| container::Style {
             background: Some(p.surface.into()),
