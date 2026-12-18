@@ -11,6 +11,8 @@ use crate::theme::{self, Palette};
 #[derive(Debug, Clone)]
 pub enum Message {
     Clear,
+    /// Put the whole log on the clipboard, as text.
+    Copy,
     /// Go to this line (1-based) of the document.
     Jump(u32),
 }
@@ -61,6 +63,26 @@ impl Log {
         self.entries.push(Entry::Note(severity, text));
     }
 
+    /// The log as plain text, one message per line with where it came from, to paste it elsewhere.
+    pub fn as_text(&self) -> String {
+        let mut out = String::new();
+        for entry in &self.entries {
+            match entry {
+                Entry::Header(title) => out.push_str(&format!("== {title}\n")),
+                Entry::Note(_, message) => out.push_str(&format!("{message}\n")),
+                Entry::Diagnostic(d) => {
+                    let place = location(d);
+                    if place.is_empty() {
+                        out.push_str(&format!("{}\n", d.message));
+                    } else {
+                        out.push_str(&format!("{} [{place}]\n", d.message));
+                    }
+                }
+            }
+        }
+        out
+    }
+
     pub fn view(&self, p: &Palette) -> Element<'_, Message> {
         let p = *p;
         let mut rows = column![].spacing(2).padding([0, 8]);
@@ -81,6 +103,7 @@ impl Log {
             theme::glyph(theme::action!("log"), p.dim),
             text(i18n::t(Key::Log)).size(13),
             Space::new().width(Fill),
+            theme::icon(p, theme::action!("copy"), i18n::t(Key::CopyLog), (!self.entries.is_empty()).then_some(Message::Copy)),
             theme::icon(p, theme::action!("clear"), i18n::t(Key::ClearLog), Some(Message::Clear)),
         ]
         .spacing(8)
@@ -174,5 +197,15 @@ mod tests {
         assert!(log.is_about_the_document(&diag(None, Some("/home/me/doc.mom"), Some(1))));
         assert!(!log.is_about_the_document(&diag(Some("troff"), Some("/usr/share/groff/tmac/om.tmac"), Some(1))));
         assert!(log.is_about_the_document(&diag(Some("mom"), None, Some(1))));
+    }
+
+    #[test]
+    fn the_log_copies_as_one_message_per_line() {
+        i18n::set(i18n::Lang::En);
+        let mut log = Log::new();
+        log.begin("Compiling a.mom".into(), "a.mom".into());
+        log.push(Diagnostic { message: "boom".into(), severity: Severity::Error, ..diag(Some("troff"), Some("a.mom"), Some(3)) });
+        log.note(Severity::Error, "done".into());
+        assert_eq!(log.as_text(), "== Compiling a.mom\nboom [troff · a.mom:3]\ndone\n");
     }
 }
