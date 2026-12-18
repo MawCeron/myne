@@ -230,7 +230,8 @@ impl Preview {
         }
     }
 
-    pub fn view(&self, p: &Palette) -> Element<'_, Message> {
+    /// `zooming`: the command key is held, so the wheel zooms instead of scrolling.
+    pub fn view(&self, p: &Palette, zooming: bool) -> Element<'_, Message> {
         let p = *p;
         if let Some(error) = &self.error {
             return container(text(error.as_str()).size(13).color(p.dim)).padding(GAP).width(Fill).height(Fill).into();
@@ -254,24 +255,28 @@ impl Preview {
         // as wide as the view at least, so pages narrower than it sit in the middle
         let widest = self.sizes.iter().map(|&(w, _)| w).fold(0.0, f32::max) * pdf::PX_PER_POINT * self.zoom;
         let pages = container(pages).center_x((widest + 2.0 * GAP).max(self.view_width));
-        let area = iced::widget::mouse_area(
-            scrollable(pages)
-                .id(scroll_id())
-                .direction(scrollable::Direction::Both {
-                    vertical: scrollable::Scrollbar::new(),
-                    horizontal: scrollable::Scrollbar::new(),
-                })
-                .on_scroll(|v| Message::Scrolled {
-                    y: v.absolute_offset().y,
-                    height: v.bounds().height,
-                    width: v.bounds().width,
-                })
-                .width(Fill)
-                .height(Fill),
-        )
-        .on_scroll(|delta| match delta {
-            iced::mouse::ScrollDelta::Lines { y, .. } | iced::mouse::ScrollDelta::Pixels { y, .. } => Message::Wheel(y),
-        });
+        // Inside the scrollable, which hands the wheel to its content first: outside it, the scrollable
+        // takes the event as soon as it scrolls and the area never sees it. The area takes the wheel
+        // only while zooming, so it does not stop the ordinary scrolling.
+        let mut pages = iced::widget::mouse_area(pages);
+        if zooming {
+            pages = pages.on_scroll(|delta| match delta {
+                iced::mouse::ScrollDelta::Lines { y, .. } | iced::mouse::ScrollDelta::Pixels { y, .. } => Message::Wheel(y),
+            });
+        }
+        let area = scrollable(pages)
+            .id(scroll_id())
+            .direction(scrollable::Direction::Both {
+                vertical: scrollable::Scrollbar::new(),
+                horizontal: scrollable::Scrollbar::new(),
+            })
+            .on_scroll(|v| Message::Scrolled {
+                y: v.absolute_offset().y,
+                height: v.bounds().height,
+                width: v.bounds().width,
+            })
+            .width(Fill)
+            .height(Fill);
         let mut body = column![].width(Fill).height(Fill);
         if self.stale {
             body = body.push(

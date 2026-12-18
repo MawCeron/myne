@@ -790,7 +790,7 @@ impl App {
             pane_grid::Content::new(match pane {
                 Pane::Editor => editor::view(&doc.editor, &p, true, true, self.bar == Bar::Closed && self.modal.is_none()),
                 Pane::Preview => {
-                    let view = doc.preview.view(&p).map(move |m| Message::Preview(id, m));
+                    let view = doc.preview.view(&p, self.command_held).map(move |m| Message::Preview(id, m));
                     if doc.preview.page_count() > 0 {
                         stack![view, self.viewer_controls(&p)].into()
                     } else {
