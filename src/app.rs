@@ -537,7 +537,7 @@ impl App {
                         let at = Position::new(line.clamp(1, last.max(1)) - 1, 0);
                         let doc = self.doc_mut();
                         doc.editor.perform(code_view::Action::Click { at, extend: false, upstream: false });
-                        return doc.follow_cursor();
+                        return doc.center_cursor();
                     }
                 }
                 Bar::Closed => {}

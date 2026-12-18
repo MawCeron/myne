@@ -102,6 +102,17 @@ impl Doc {
         iced::widget::operation::scroll_to(editor::scroll_id(), scrollable::AbsoluteOffset { x, y })
     }
 
+    /// Like `follow_cursor`, but a row that is out of sight goes to the middle of the view.
+    pub fn center_cursor(&self) -> Task<Message> {
+        let (x, y, _width, height) = self.viewport;
+        let x = (x != 0.0).then_some(0.0);
+        let y = editor::center_target(self.editor.cursor_row(), y, height);
+        if x.is_none() && y.is_none() {
+            return Task::none();
+        }
+        iced::widget::operation::scroll_to(editor::scroll_id(), scrollable::AbsoluteOffset { x, y })
+    }
+
     pub fn compile(&mut self, config: &Config) -> Task<Message> {
         let Some(source) = self.path.clone() else { return Task::none() };
         if let Some(previous) = self.job.take() {

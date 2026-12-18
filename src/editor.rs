@@ -33,6 +33,14 @@ pub fn follow_target(row: usize, top: f32, height: f32) -> Option<f32> {
     }
 }
 
+/// Where to scroll to put a row in the middle of the view, or `None` if it is already visible: a jump
+/// to a far line should land with room around it, not at the edge.
+pub fn center_target(row: usize, top: f32, height: f32) -> Option<f32> {
+    follow_target(row, top, height)?;
+    let middle = PAD + row as f32 * LINE_HEIGHT + LINE_HEIGHT / 2.0;
+    Some((middle - height / 2.0).max(0.0))
+}
+
 fn style(p: &Palette) -> Style {
     Style {
         text: p.fg,
@@ -126,5 +134,16 @@ mod tests {
     fn a_row_below_the_view_scrolls_it_to_the_bottom_edge() {
         let target = follow_target(100, 0.0, 400.0).unwrap();
         assert_eq!(target, PAD + 101.0 * LINE_HEIGHT + PAD - 400.0);
+    }
+
+    #[test]
+    fn a_far_row_goes_to_the_middle_and_a_visible_one_stays() {
+        assert_eq!(center_target(3, 0.0, 400.0), None);
+        let target = center_target(500, 0.0, 400.0).unwrap();
+        // the row ends up halfway down the view
+        let row_middle = PAD + 500.0 * LINE_HEIGHT + LINE_HEIGHT / 2.0;
+        assert_eq!(row_middle - target, 200.0);
+        // near the top, it cannot go above the start
+        assert_eq!(center_target(5, 2000.0, 400.0), Some(0.0_f32.max(PAD + 5.0 * LINE_HEIGHT + LINE_HEIGHT / 2.0 - 200.0)));
     }
 }
