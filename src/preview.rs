@@ -68,6 +68,8 @@ pub enum Message {
     Scrolled { y: f32, height: f32, width: f32 },
     /// The width the view now has, when the window or the divider moved it.
     ViewWidth(f32),
+    /// The wheel turned over the view (the application decides if that is a zoom).
+    Wheel(f32),
     ZoomIn,
     ZoomOut,
     /// Zoom so the widest page fills the view, and keep doing so as the view changes.
@@ -156,6 +158,7 @@ impl Preview {
                     Task::none()
                 }
             }
+            Message::Wheel(_) => Task::none(),
             Message::ZoomIn => {
                 self.fit = false;
                 self.set_zoom(self.zoom * 1.25)
@@ -202,7 +205,7 @@ impl Preview {
         // as wide as the view at least, so pages narrower than it sit in the middle
         let widest = self.sizes.iter().map(|&(w, _)| w).fold(0.0, f32::max) * pdf::PX_PER_POINT * self.zoom;
         let pages = container(pages).center_x((widest + 2.0 * GAP).max(self.view_width));
-        container(
+        let area = iced::widget::mouse_area(
             scrollable(pages)
                 .id(scroll_id())
                 .direction(scrollable::Direction::Both {
@@ -217,8 +220,12 @@ impl Preview {
                 .width(Fill)
                 .height(Fill),
         )
-        .style(move |_| container::Style { background: Some(p.surface.into()), ..Default::default() })
-        .into()
+        .on_scroll(|delta| match delta {
+            iced::mouse::ScrollDelta::Lines { y, .. } | iced::mouse::ScrollDelta::Pixels { y, .. } => Message::Wheel(y),
+        });
+        container(area)
+            .style(move |_| container::Style { background: Some(p.surface.into()), ..Default::default() })
+            .into()
     }
 
     /// The zoom at which the widest page fills the view (never more than 100 %), if the view and the

@@ -47,6 +47,7 @@ pub struct App {
     /// say how wide the preview is, without waiting for it to tell.
     ratio: f32,
     window_width: f32,
+    command_held: bool,
     /// The bar under the tabs, when one is open.
     bar: Bar,
     /// A question the window is waiting on; nothing behind it takes input meanwhile.
@@ -145,6 +146,8 @@ pub enum Message {
     Resized(pane_grid::ResizeEvent),
     LogResized(pane_grid::ResizeEvent),
     Window(f32),
+    /// Whether the command key (Ctrl) is held: the wheel zooms then.
+    Command(bool),
     FindOpen,
     GotoOpen,
     BarInput(String),
@@ -192,6 +195,7 @@ impl App {
             compiler_found,
             ratio: 0.5,
             window_width: 0.0,
+            command_held: false,
             bar: Bar::Closed,
             modal: None,
             waiting: None,
@@ -225,6 +229,7 @@ impl App {
             iced::window::close_requests().map(|_| Message::Quit),
             iced::window::resize_events().map(|(_, size)| Message::Window(size.width)),
             iced::event::listen_with(|event, _status, _window| match event {
+                iced::Event::Keyboard(keyboard::Event::ModifiersChanged(m)) => Some(Message::Command(m.command())),
                 iced::Event::Keyboard(keyboard::Event::KeyPressed {
                     key: KeyPress::Named(keyboard::key::Named::Escape),
                     ..
@@ -402,6 +407,12 @@ impl App {
                     }
                 }
             }
+            Message::Preview(id, preview::Message::Wheel(y)) => {
+                if self.command_held {
+                    let zoom = if y > 0.0 { preview::Message::ZoomIn } else { preview::Message::ZoomOut };
+                    return self.update(Message::Preview(id, zoom));
+                }
+            }
             Message::Preview(id, message) => {
                 if let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) {
                     return doc.preview.update(message).map(move |m| Message::Preview(id, m));
@@ -428,6 +439,7 @@ impl App {
                 self.window_width = width;
                 return self.fit_previews();
             }
+            Message::Command(held) => self.command_held = held,
             Message::FindOpen => {
                 let seed = self.doc().editor.selected_text().filter(|t| !t.contains('\n')).unwrap_or_default();
                 self.bar = Bar::Find(seed);
