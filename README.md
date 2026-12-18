@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=blur&color=0:1A2438,100:5F8DD3&height=200&text=Myne&fontSize=55&fontAlign=50&desc=Write%20groff%20documents%20with%20mom.%20See%20the%20PDF%20as%20you%20save.&descAlignY=70&stroke=E0E0E0&strokeWidth=2&fontColor=FFFFFF" width="100%" />
-
 <img src="data/icons/hicolor/scalable/apps/dev.calmecac.Myne.svg" alt="" height="96">
+
+<img src="https://capsule-render.vercel.app/api?type=blur&color=0:1A2438,100:5F8DD3&height=200&text=Myne&fontSize=55&fontAlign=50&desc=Write%20groff%20documents%20with%20mom.%20See%20the%20PDF%20as%20you%20save.&descAlignY=70&stroke=E0E0E0&strokeWidth=2&fontColor=FFFFFF" width="100%" />
 
 <!-- readme-gen:start:badges -->
 [![CI](https://img.shields.io/github/actions/workflow/status/MawCeron/myne/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/MawCeron/myne/actions/workflows/ci.yml)
