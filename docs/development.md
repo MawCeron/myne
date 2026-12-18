@@ -2,33 +2,18 @@
 
 ## Building
 
-Debian, Ubuntu:
-
-```bash
-sudo apt install libgtk-4-dev libadwaita-1-dev libgtksourceview-5-dev libpoppler-glib-dev blueprint-compiler groff
-```
-
-Fedora:
-
-```bash
-sudo dnf install gtk4-devel libadwaita-devel gtksourceview5-devel poppler-glib-devel blueprint-compiler groff
-```
+You need Rust 1.92 or later.
 
 ```bash
 cargo build
 ```
 
-`build.rs` runs `blueprint-compiler` on each file in `data/ui/`, then bundles
-the generated `.ui` files, the icons and `data/style.css` into a GResource
-embedded in the binary. Nothing under `data/` is read from disk at run time.
-
-If the system `blueprint-compiler` does not run, point the build at another
-one. On Ubuntu 24.04 this happens when `python3` has been switched to a
-version without PyGObject; a two-line wrapper that calls
-`/usr/bin/python3.12 /usr/bin/blueprint-compiler "$@"` is enough:
+groff is not needed to build, only to compile documents. To build somewhere
+other than `target/`, which helps on a slow or removable disk, set
+`CARGO_TARGET_DIR`.
 
 ```bash
-BLUEPRINT_COMPILER=/path/to/blueprint-compiler cargo build
+CARGO_TARGET_DIR=$HOME/.cache/myne-target cargo run
 ```
 
 ## Checks
@@ -41,41 +26,52 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
+GitHub Actions builds and tests on Linux, Windows and macOS for every push to
+`main` and `iced`, and for pull requests (`.github/workflows/ci.yml`).
+
 ## Rules the code follows
 
-- **The Blueprint files are the source of truth for the interface.** Widgets
-  are looked up by the `id` they have there, through `#[template_child]`; the
-  window is not rebuilt in code.
-- **Nothing slow runs on the main loop.** Files are read and written with the
-  `_future` methods of gio, and `pdfmom` runs through `gio::Subprocess`, driven
-  by `glib::spawn_future_local`. Myne starts no threads of its own.
-- **No `unwrap()` or `expect()` on interface paths.** Errors go to the log or
-  to a dialog. The only `expect()` calls are on constant regular expressions,
-  which the tests exercise.
-- **`compiler.rs` depends on glib and gio only**, so its parser is tested
-  without a display. Its test inputs are real output from groff 1.23, except
-  the one for the older `troff: file:line:` format. Add a test with the exact
-  line whenever a new message format turns up.
-- **Every source file starts with an SPDX line:**
+- The window is a pure function of its state. `App::view` in `src/app.rs`
+  builds it, `App::update` changes the state, and messages are `Clone`.
+- Nothing slow runs on the thread that draws. Reading and writing files,
+  compiling and drawing PDF pages go through `blocking::run`, and their results
+  come back as messages tagged with the id of the document they belong to.
+- No `unwrap()` or `expect()` on interface paths. Errors go to the log, the
+  status bar or a dialog. The `expect()` calls that remain are on constant
+  regular expressions, which the tests exercise.
+- `compiler.rs` does not depend on the interface, so its parser is tested
+  without a window. Its test inputs are real output from groff 1.23, except the
+  one for the older `troff: file:line:` format. Add a test with the exact line
+  whenever a new message format turns up.
+- Every source file starts with an SPDX line:
   `// SPDX-License-Identifier: GPL-3.0-or-later`, or the equivalent comment for
   its format.
-- **Code, identifiers, commits and documentation are in English.** So are the
+- Code, identifiers, commits and documentation are in English. So are the
   interface strings in the code, which `src/i18n.rs` translates; see
-  [translating.md](translating.md). Never write a user-visible string without
-  a `Key` in `src/i18n.rs`.
+  [translating.md](translating.md). Never write a user-visible string without a
+  `Key` in `src/i18n.rs`.
+- Icons are SVG files in `data/icons/hicolor/scalable/actions/`, drawn on a 16
+  pixel grid with a 1.25 pixel stroke, and used through `theme::action!`. Text
+  characters such as `×` or `+` are not used as icons.
+- Colors come from `Palette` in `src/theme.rs`, never from literals in a view.
+  Widgets that float over content use `theme::halo`, because the renderer's
+  blurred shadow leaves a dark smear.
 
 ## Where things live
 
 | File | What it does |
 |------|--------------|
-| `src/application.rs` | Application actions, keyboard shortcuts, About |
-| `src/window.rs` | Opening and saving, starting and finishing compilations, status, banner |
+| `src/app.rs` | The state of the window, its messages, shortcuts and layout |
+| `src/doc.rs` | One open document: text, preview, log and status |
+| `src/code_view/` | The text editor widget: document, history, wrapping, drawing |
 | `src/compiler.rs` | The `pdfmom` command line, the child process, cancelling, parsing messages |
-| `src/viewer.rs` | `MynePdfView`: layout, zoom, keeping the position, rendering and caching pages |
-| `src/log_panel.rs` | The rows of the compilation log |
-| `src/preferences.rs` | The Preferences window, bound to `Config` |
-| `src/config.rs` | `~/.config/myne/config.toml` |
-| `src/editor.rs` | Small helpers around the GtkSourceView buffer |
+| `src/pdf.rs` | Loading pdfium and drawing pages |
+| `src/preview.rs` | The viewer: layout, zoom, keeping the position, which pages to draw |
+| `src/log.rs` | The rows of the compilation log |
+| `src/preferences.rs` | The Preferences screen, bound to `Config` |
+| `src/config.rs` | `config.toml` in the `myne` folder of the configuration directory |
+| `src/theme.rs` | The palette for light and dark, and the style of every widget |
+| `src/i18n.rs` | The interface texts, English and Spanish |
 
 ## Testing by hand
 
@@ -83,21 +79,40 @@ There is no automated interface test. These are the checks that matter after
 touching compilation or the viewer:
 
 1. Open a `.mom` file, edit it and press `Ctrl+S`: the PDF appears.
-2. Add `.so missing.mom` and save: the log opens, the banner shows, and the
-   previous PDF stays.
+2. Add `.so missing.mom` and save: the log opens and the previous PDF stays.
 3. Press `Ctrl+S` many times quickly: `ps` shows at most one `pdfmom` process
    group, and none a moment later.
 4. Scroll to a later page, fix the error and save: the page and position stay.
-5. Start Myne with a `PATH` that has no `pdfmom`: it starts and explains what
+5. Open Preferences and come back: the editor and the preview are where you
+   left them.
+6. Start Myne with a `PATH` that has no `pdfmom`: it starts and explains what
    is missing.
+
+## The system theme on Linux
+
+iced learns the desktop's color scheme through its `linux-theme-detection`
+feature, which reads the settings portal with the `mundy` crate. Without it,
+`iced::system::theme()` always answers "no preference" on Linux, and an app that
+reads that answer stays on one theme whatever the desktop says. Myne enables the
+feature in `Cargo.toml`. Windows and macOS do not need it: iced gets the theme
+from the window there.
+
+The feature is off by default, and an app that turns off iced's default
+features, as the Michi apps do, loses it too. Turning it on adds `mundy` and the
+`zbus` family to `Cargo.lock`, about 46 packages, most of them only built on
+Linux. The app also has to ask: call `iced::system::theme()` at start and
+subscribe to `iced::system::theme_changes()`.
+
+If a desktop does not publish its scheme, the portal keeps its last value. The
+Appearance setting in Preferences covers that case.
 
 ## PDF preview (pdfium)
 
-The preview draws pages with [pdfium](https://pdfium.googlesource.com/pdfium/). Myne looks for
-`libpdfium.so` (`pdfium.dll`, `libpdfium.dylib`) in the folder of the executable first and in the
-system after. For development, take a build from
-[pdfium-binaries](https://github.com/bblanchon/pdfium-binaries/releases) and copy the library next
-to the binary:
+The preview draws pages with [pdfium](https://pdfium.googlesource.com/pdfium/).
+Myne looks for `libpdfium.so` (`pdfium.dll`, `libpdfium.dylib`) in the folder of
+the executable first and in the system after. For development, take a build from
+[pdfium-binaries](https://github.com/bblanchon/pdfium-binaries/releases) and copy
+the library next to the binary:
 
 ```sh
 curl -L https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-linux-x64.tgz | tar xz lib/libpdfium.so
