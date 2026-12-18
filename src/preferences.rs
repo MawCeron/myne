@@ -28,6 +28,7 @@ pub enum Message {
     Diagrams(bool),
     Bibliography(bool),
     ShowLogOnError(bool),
+    Wrap(bool),
     Language(Choice),
     Back,
     /// Open the About screen.
@@ -45,6 +46,7 @@ pub fn apply(config: &mut Config, message: Message) {
         Message::Diagrams(v) => config.pic = v,
         Message::Bibliography(v) => config.refer = v,
         Message::ShowLogOnError(v) => config.show_log_on_error = v,
+        Message::Wrap(v) => config.wrap = v,
         Message::Language(choice) => config.language = choice.0.map_or_else(String::new, |l| l.code().into()),
         Message::Back | Message::About => {}
     }
@@ -92,6 +94,11 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
                 .style(theme::choice(p))
                 .menu_style(theme::choices(p))
                 .into()],
+        ),
+        section(
+            Key::Editor,
+            theme::action!("editor"),
+            vec![check(config.wrap, Key::WrapLines, Message::Wrap).into()],
         ),
         section(
             Key::CompileCommand,
@@ -146,6 +153,9 @@ mod tests {
     fn a_change_lands_in_its_field_and_back_changes_nothing() {
         let mut config = Config::default();
         apply(&mut config, Message::Tables(true));
+        assert!(config.wrap);
+        apply(&mut config, Message::Wrap(false));
+        assert!(!config.wrap);
         apply(&mut config, Message::Command("pdfmom -wall".into()));
         apply(&mut config, Message::Language(Choice(Some(Lang::Es))));
         assert!(config.tbl && !config.eqn);

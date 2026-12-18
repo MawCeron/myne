@@ -572,7 +572,12 @@ impl App {
             Message::ShowPreferences => self.screen = Screen::Preferences,
             Message::Preferences(preferences::Message::Back) => self.screen = Screen::Document,
             Message::Preferences(preferences::Message::About) => self.screen = Screen::About,
-            Message::Preferences(change) => self.change_preferences(change),
+            Message::Preferences(change) => {
+                self.change_preferences(change);
+                // the editor may have changed how it lays the text out: keep the cursor in view
+                let wrap = self.config.wrap;
+                return self.doc().follow_cursor(wrap);
+            }
         }
         Task::none()
     }
