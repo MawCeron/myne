@@ -959,8 +959,8 @@ impl App {
             }
             Bar::Goto(line) => (Key::Line, line, format!("1–{}", self.doc().editor.document().line_count().max(1))),
         };
-        let nudge = |label: &'static str, message: Message| {
-            button(text(label).size(14)).padding([0, 8]).on_press(message).style(theme::link(p))
+        let nudge = |icon: &'static [u8], label: Key, message: Message| {
+            theme::icon_padded(p, icon, i18n::t(label), Some(message), 8.0)
         };
         let mut bar = row![
             text_input(i18n::t(placeholder), value)
@@ -977,9 +977,11 @@ impl App {
         .spacing(10)
         .align_y(Center);
         if matches!(self.bar, Bar::Find(_)) {
-            bar = bar.push(nudge("↑", Message::FindPrevious)).push(nudge("↓", Message::FindNext));
+            bar = bar
+                .push(nudge(theme::action!("arrow-up"), Key::FindPrevious, Message::FindPrevious))
+                .push(nudge(theme::action!("arrow-down"), Key::FindNext, Message::FindNext));
         }
-        bar = bar.push(nudge("×", Message::Escape));
+        bar = bar.push(nudge(theme::action!("close"), Key::Close, Message::Escape));
         Some(container(bar).padding(iced::Padding { left: 12.0, right: 6.0, ..iced::Padding::ZERO }).height(BAR_HEIGHT).center_y(BAR_HEIGHT).width(Fill).style(theme::bar(p)).into())
     }
 
@@ -999,7 +1001,7 @@ impl App {
                     .width(Fill)
                     .on_press(Message::SwitchTab(doc.id))
                     .style(bare(p)),
-                button(text("×").size(14).color(color)).padding([0, 6]).on_press(Message::CloseTab(doc.id)).style(bare(p)),
+                button(theme::glyph(theme::action!("close"), color)).padding([0, 6]).on_press(Message::CloseTab(doc.id)).style(bare(p)),
             ]
             .align_y(Center);
             let body = column![
@@ -1013,9 +1015,9 @@ impl App {
             bar = bar.push(body);
         }
         // the + hugs the last tab: a small square button with a hairline and softened corners
-        let plus = button(text("+").size(14).width(Fill).align_x(Center))
-            .width(20)
-            .height(20)
+        let plus = button(container(theme::glyph(theme::action!("add"), p.fg)).center(Fill))
+            .width(22)
+            .height(22)
             .padding(0)
             .on_press(Message::NewTab)
             .style(move |_, status| button::Style {

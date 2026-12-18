@@ -177,8 +177,8 @@ fn line<'a>(
         Severity::Info => p.dim,
     };
     let marker = match severity {
-        Severity::Info => text(" ").size(12),
-        _ => text("●").size(12).color(tone),
+        Severity::Info => Space::new().width(16).into(),
+        _ => theme::glyph(theme::action!("dot"), tone),
     };
     let mut body = column![text(message).size(13).color(tone)];
     if let Some(location) = location.filter(|l| !l.is_empty()) {
