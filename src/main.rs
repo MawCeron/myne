@@ -41,6 +41,11 @@ fn main() -> iced::Result {
     fix_big_allocations();
     i18n::set(i18n::Lang::configured(&config::Config::load().0.language));
     let path = std::env::args_os().nth(1).map(Into::into);
+    // the application id ties the window to its .desktop file; only the Linux backends have one
+    #[cfg(target_os = "linux")]
+    let platform_specific = window::settings::PlatformSpecific { application_id: APP_ID.into(), ..Default::default() };
+    #[cfg(not(target_os = "linux"))]
+    let platform_specific = window::settings::PlatformSpecific::default();
     iced::application(move || app::App::new(path.clone()), app::App::update, app::App::view)
         .title(app::App::title)
         .theme(app::App::theme)
@@ -54,10 +59,7 @@ fn main() -> iced::Result {
             exit_on_close_request: false,
             // 64x64 pixels, RGBA, drawn from data/icons/hicolor/scalable/apps/dev.calmecac.Myne.svg
             icon: window::icon::from_rgba(include_bytes!("../assets/icon-64.rgba").to_vec(), 64, 64).ok(),
-            platform_specific: window::settings::PlatformSpecific {
-                application_id: APP_ID.into(),
-                ..Default::default()
-            },
+            platform_specific,
             ..Default::default()
         })
         .run()
