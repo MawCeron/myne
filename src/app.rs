@@ -922,6 +922,7 @@ impl App {
         };
         let bar = row![
             theme::icon(p, theme::action!("help"), i18n::t(Key::Shortcuts), Some(Message::ShowHelp)),
+            theme::icon(p, theme::action!("info"), i18n::t(Key::AboutMyne), Some(Message::ShowAbout)),
             result,
             text(&doc.status).size(13).color(if doc.status_error { p.error } else { p.dim }),
             Space::new().width(Fill),
