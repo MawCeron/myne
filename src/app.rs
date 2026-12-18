@@ -789,7 +789,14 @@ impl App {
         let panes = PaneGrid::new(&self.panes, |_, pane, _| {
             pane_grid::Content::new(match pane {
                 Pane::Editor => editor::view(&doc.editor, &p, true, true, self.bar == Bar::Closed && self.modal.is_none()),
-                Pane::Preview => doc.preview.view(&p).map(move |m| Message::Preview(id, m)),
+                Pane::Preview => {
+                    let view = doc.preview.view(&p).map(move |m| Message::Preview(id, m));
+                    if doc.preview.page_count() > 0 {
+                        stack![view, self.viewer_controls(&p)].into()
+                    } else {
+                        view
+                    }
+                }
             })
         })
         .spacing(1)
@@ -911,25 +918,49 @@ impl App {
         container(bar).height(BAR_HEIGHT).center_y(BAR_HEIGHT).width(Fill).style(theme::bar(p)).into()
     }
 
-    fn status_bar(&self, p: &Palette) -> Element<'_, Message> {
+    /// The page and zoom controls, a bar that floats over the bottom of the preview.
+    fn viewer_controls(&self, p: &Palette) -> Element<'_, Message> {
         let p = *p;
-        let zoom = |label: String, message: preview::Message| {
-            button(text(label).size(13)).padding([0, 6]).on_press(Message::Zoom(message)).style(theme::link(p))
-        };
         let doc = self.doc();
-        let page_controls = row![
-            button(text("‹").size(14)).padding([0, 6]).on_press(Message::Page(false)).style(theme::link(p)),
-            text(match doc.preview.current_page() {
-                0 => "– / –".to_owned(),
-                page => format!("{page} / {}", doc.preview.page_count()),
-            })
-            .size(13)
-            .color(p.dim)
-            .width(Length::Fixed(56.0))
-            .align_x(Center),
-            button(text("›").size(14)).padding([0, 6]).on_press(Message::Page(true)).style(theme::link(p)),
+        let step = |label: &'static str, message: Message| {
+            button(text(label).size(15).width(Length::Fixed(18.0)).align_x(Center))
+                .padding([2, 6])
+                .on_press(message)
+                .style(theme::link(p))
+        };
+        let bar = row![
+            step("‹", Message::Page(false)),
+            text(format!("{} / {}", doc.preview.current_page(), doc.preview.page_count()))
+                .size(13)
+                .width(Length::Fixed(60.0))
+                .align_x(Center),
+            step("›", Message::Page(true)),
+            Space::new().width(10),
+            step("−", Message::Zoom(preview::Message::ZoomOut)),
+            button(text(format!("{}%", doc.preview.zoom_percent())).size(13).width(Fill).align_x(Center))
+                .padding([2, 6])
+                .width(Length::Fixed(56.0))
+                .on_press(Message::Zoom(preview::Message::ZoomFit))
+                .style(theme::link(p)),
+            step("+", Message::Zoom(preview::Message::ZoomIn)),
         ]
         .align_y(Center);
+        let pill = container(bar).padding([4, 10]).style(move |_| container::Style {
+            background: Some(p.bg.into()),
+            border: iced::Border { color: p.border, width: 1.0, radius: 8.0.into() },
+            shadow: iced::Shadow {
+                color: Color { a: 0.35, ..Color::BLACK },
+                offset: iced::Vector::new(0.0, 2.0),
+                blur_radius: 10.0,
+            },
+            ..container::Style::default()
+        });
+        container(pill).width(Fill).height(Fill).padding(16).align_x(Center).align_y(iced::alignment::Vertical::Bottom).into()
+    }
+
+    fn status_bar(&self, p: &Palette) -> Element<'_, Message> {
+        let p = *p;
+        let doc = self.doc();
         let (line, column) = doc.cursor_position();
         // the result of the last compilation or action, as an icon before its words
         let result: Element<'_, Message> = if doc.status.is_empty() {
@@ -945,15 +976,6 @@ impl App {
             text(&doc.status).size(13).color(if doc.status_error { p.error } else { p.dim }),
             Space::new().width(Fill),
             text(format!("Ln {line}, Col {column}")).size(13).color(p.dim).width(Length::Fixed(110.0)).align_x(iced::alignment::Horizontal::Right),
-            page_controls,
-            theme::separator(p),
-            zoom("−".into(), preview::Message::ZoomOut),
-            button(text(format!("{}%", doc.preview.zoom_percent())).size(13).width(Fill).align_x(Center))
-                .padding([0, 6])
-                .width(Length::Fixed(52.0))
-                .on_press(Message::Zoom(preview::Message::ZoomFit))
-                .style(theme::link(p)),
-            zoom("+".into(), preview::Message::ZoomIn),
         ]
         .spacing(10)
         .align_y(Center)
