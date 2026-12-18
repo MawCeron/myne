@@ -976,6 +976,7 @@ impl App {
             icon(action!("new"), Key::New, Some(Message::NewTab)),
             icon(action!("open"), Key::Open, Some(Message::Open)),
             icon(action!("save"), Key::Save, Some(Message::Save)),
+            theme::separator(p),
             icon(action!("find"), Key::Find, Some(Message::FindOpen)),
             Space::new().width(Fill),
             icon(action!("compile"), Key::Compile, self.compiler_found.then_some(Message::Compile)),
@@ -983,7 +984,8 @@ impl App {
             theme::separator(p),
             icon(action!("preferences"), Key::Preferences, Some(Message::ShowPreferences)),
         ]
-        .spacing(2)
+        .spacing(4)
+        .padding([0, 4])
         .align_y(Center);
         container(bar).height(BAR_HEIGHT).center_y(BAR_HEIGHT).width(Fill).style(theme::bar(p)).into()
     }
