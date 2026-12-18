@@ -327,8 +327,9 @@ fn temp_path(dir: &Path, stem: &OsStr) -> PathBuf {
 ///
 /// The PDF is written to a temporary file next to the source and renamed over
 /// `<name>.pdf` only if the compilation succeeds, so a failed run keeps the
-/// previous PDF. groff exits with status 0 even after errors, so any error
-/// diagnostic also counts as a failure.
+/// previous PDF. Errors are counted and reported, but a PDF that came out with
+/// status 0 is the result: groff complains about things (a font without a
+/// `spacewidth`, say) that do not stop the document.
 pub fn run(
     request: &CompileRequest,
     job: &Job,
@@ -422,7 +423,8 @@ pub fn run(
     let produced = std::fs::metadata(&tmp)
         .map(|m| m.len() > 0)
         .unwrap_or(false);
-    let success = exit_status == Some(0) && errors == 0 && produced;
+    // a PDF came out: that is the result, whatever groff complained about on the way
+    let success = exit_status == Some(0) && produced;
     if success {
         if let Err(err) = std::fs::rename(&tmp, &pdf) {
             let _ = std::fs::remove_file(&tmp);
@@ -704,5 +706,22 @@ mod tests {
         std::fs::remove_dir_all(root.join("fonts").join("devpdf")).unwrap();
         assert_eq!(project_fonts(&below), None);
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_pdf_that_came_out_is_a_success_even_with_errors_on_stderr() {
+        let dir = std::env::temp_dir().join(format!("myne-run-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let source = dir.join("a.mom");
+        std::fs::write(&source, "").unwrap();
+        let request = CompileRequest {
+            source: source.clone(),
+            options: options("sh -c 'echo \"troff:a.mom:1: error: boom\" >&2; echo pdf'"),
+        };
+        let Ok(Outcome::Finished(report)) = run(&request, &Job::new(), |_| {}) else { panic!("did not finish") };
+        assert!(report.success && report.errors == 1);
+        assert!(pdf_path(&source).exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

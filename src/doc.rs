@@ -150,6 +150,10 @@ impl Doc {
             let seconds = format!("{:.1}", report.elapsed.as_secs_f64());
             let text = format!("{}; {counts}", i18n::fill(Key::CompiledIn, &[("seconds", &seconds)]));
             self.say(text, false);
+            // the PDF is there, but groff had complaints: the log says which
+            if report.errors > 0 && config.show_log_on_error {
+                self.log.set_visible(true);
+            }
             let id = self.id;
             return self.preview.load(report.pdf.clone()).map(move |m| Message::Preview(id, m));
         }
