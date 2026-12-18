@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The window: a toolbar and tabs over the text of the document, its PDF preview, the log and the status line.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use iced::keyboard::{self, Key as KeyPress, Modifiers};
 use iced::theme::Mode;
@@ -221,7 +221,19 @@ impl App {
 
     pub fn title(&self) -> String {
         let doc = self.doc();
-        format!("{}{} - Myne", if doc.dirty { "• " } else { "" }, doc.name())
+        let folder = doc.path.as_deref().and_then(Path::parent).map(|dir| match dirs::home_dir() {
+            Some(home) => match dir.strip_prefix(&home) {
+                Ok(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
+                Ok(rest) => format!("~/{}", rest.display()),
+                Err(_) => dir.display().to_string(),
+            },
+            None => dir.display().to_string(),
+        });
+        let dirty = if doc.dirty { "• " } else { "" };
+        match folder {
+            Some(folder) => format!("{dirty}{} ({folder}) - Myne", doc.name()),
+            None => format!("{dirty}{} - Myne", doc.name()),
+        }
     }
 
     pub fn theme(&self) -> iced::Theme {
