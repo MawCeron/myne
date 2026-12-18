@@ -1049,7 +1049,7 @@ impl App {
         let p = *p;
         let doc = self.doc();
         let step = |icon: &'static [u8], label: Key, message: Message| {
-            theme::icon_padded(p, icon, i18n::t(label), Some(message), 6.0)
+            theme::icon_tipped(p, icon, i18n::t(label), Some(message), 6.0, iced::widget::tooltip::Position::Top)
         };
         let bar = row![
             step(theme::action!("page-previous"), Key::PreviousPage, Message::Page(false)),
@@ -1090,7 +1090,7 @@ impl App {
             theme::glyph(theme::action!("success"), p.dim)
         };
         let bar = row![
-            theme::icon(p, theme::action!("help"), i18n::t(Key::Shortcuts), Some(Message::ShowHelp)),
+            theme::icon_tipped(p, theme::action!("help"), i18n::t(Key::Shortcuts), Some(Message::ShowHelp), 10.0, iced::widget::tooltip::Position::Top),
             result,
             text(&doc.status).size(13).color(if doc.status_error { p.error } else { p.dim }),
             Space::new().width(Fill),

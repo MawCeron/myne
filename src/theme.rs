@@ -147,11 +147,23 @@ pub fn icon_padded<'a, M: Clone + 'a>(
     message: Option<M>,
     pad: f32,
 ) -> Element<'a, M> {
+    icon_tipped(p, bytes, label, message, pad, tooltip::Position::Bottom)
+}
+
+/// An icon button whose tooltip opens on the side given, for bars at the foot of the window.
+pub fn icon_tipped<'a, M: Clone + 'a>(
+    p: Palette,
+    bytes: &'static [u8],
+    label: &str,
+    message: Option<M>,
+    pad: f32,
+    position: tooltip::Position,
+) -> Element<'a, M> {
     let color = if message.is_some() { p.fg } else { Color { a: 0.5, ..p.dim } };
     tooltip(
         button(glyph(bytes, color)).padding([0.0, pad]).on_press_maybe(message).style(link(p)),
         container(text(label.to_owned()).size(12)).padding([2, 6]).style(bar(p)),
-        tooltip::Position::Bottom,
+        position,
     )
     .into()
 }
