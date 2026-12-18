@@ -163,8 +163,8 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
                     entry(
                         Key::FontFolders,
                         row![
+                            theme::icon_padded(p, theme::action!("open"), i18n::t(Key::ChooseFolder), Some(Message::BrowseFonts), 6.0),
                             input("/path/to/fonts", &config.font_path, Message::FontPath),
-                            theme::icon(p, theme::action!("open"), i18n::t(Key::ChooseFolder), Some(Message::BrowseFonts)),
                         ]
                         .spacing(4)
                         .align_y(Center)
