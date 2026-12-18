@@ -136,6 +136,7 @@ impl Doc {
             Ok(Outcome::Cancelled) => return Task::none(),
             Err(error) => {
                 self.say(error.to_string(), true);
+                self.preview.set_stale(true);
                 self.log.note(Severity::Error, self.status.clone());
                 self.log.set_visible(self.log.is_visible() || config.show_log_on_error);
                 return Task::none();
@@ -161,6 +162,7 @@ impl Doc {
             _ => i18n::fill(Key::NoPdf, &[("counts", &counts)]),
         };
         self.say(text, true);
+        self.preview.set_stale(true);
         if config.show_log_on_error {
             self.log.set_visible(true);
         }

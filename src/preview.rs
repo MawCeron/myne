@@ -55,6 +55,8 @@ pub struct Preview {
     /// The zoom follows the width of the view, so a page always fills it.
     fit: bool,
     scale: f32,
+    /// The last compilation failed: the pages shown are those of an earlier one.
+    stale: bool,
     error: Option<String>,
 }
 
@@ -97,6 +99,7 @@ impl Preview {
             view_width: 0.0,
             fit: true,
             scale: 1.0,
+            stale: false,
             error: None,
         }
     }
@@ -104,6 +107,11 @@ impl Preview {
     /// How far down the view is scrolled.
     pub fn scroll_y(&self) -> f32 {
         self.view.0
+    }
+
+    /// Marks that the pages shown are from before a failed compilation.
+    pub fn set_stale(&mut self, stale: bool) {
+        self.stale = stale && !self.sizes.is_empty();
     }
 
     pub fn page_count(&self) -> usize {
@@ -138,6 +146,7 @@ impl Preview {
     /// Shows the PDF at `path`, or shows it again after it changed on disk. The images on screen
     /// stay until the new ones are drawn.
     pub fn load(&mut self, path: PathBuf) -> Task<Message> {
+        self.stale = false;
         self.generation += 1;
         self.pending.clear();
         self.error = None;
@@ -263,7 +272,20 @@ impl Preview {
         .on_scroll(|delta| match delta {
             iced::mouse::ScrollDelta::Lines { y, .. } | iced::mouse::ScrollDelta::Pixels { y, .. } => Message::Wheel(y),
         });
-        container(area)
+        let mut body = column![].width(Fill).height(Fill);
+        if self.stale {
+            body = body.push(
+                container(text(i18n::t(Key::FailedKept)).size(13).color(p.warning))
+                    .padding([6, 12])
+                    .width(Fill)
+                    .style(move |_| container::Style {
+                        background: Some(p.bg.into()),
+                        border: p.edge(),
+                        ..container::Style::default()
+                    }),
+            );
+        }
+        container(body.push(area))
             .style(move |_| container::Style { background: Some(p.surface.into()), ..Default::default() })
             .into()
     }
