@@ -50,6 +50,8 @@ fn main() -> iced::Result {
             size: iced::Size::new(960.0, 640.0),
             min_size: Some(iced::Size::new(480.0, 320.0)),
             position: window::Position::Centered,
+            // closing asks about unsaved changes first
+            exit_on_close_request: false,
             platform_specific: window::settings::PlatformSpecific {
                 application_id: APP_ID.into(),
                 ..Default::default()

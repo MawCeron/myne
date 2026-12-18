@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use iced::keyboard::{self, Key as KeyPress, Modifiers};
 use iced::theme::Mode;
 use iced::widget::pane_grid::{self, PaneGrid};
-use iced::widget::{Space, button, column, container, row, scrollable, text, text_input};
-use iced::{Center, Element, Fill, Length, Subscription, Task};
+use iced::widget::{Space, button, column, container, mouse_area, row, scrollable, stack, text, text_input};
+use iced::{Center, Color, Element, Fill, Length, Subscription, Task};
 
 use crate::about;
 use crate::blocking;
@@ -49,8 +49,12 @@ pub struct App {
     window_width: f32,
     /// The bar under the tabs, when one is open.
     bar: Bar,
-    /// Quit asked once while there were unsaved changes: asking again discards them.
-    quit_armed: bool,
+    /// A question the window is waiting on; nothing behind it takes input meanwhile.
+    modal: Option<Modal>,
+    /// A document being saved because a dialog said so, and what to do once it is on disk.
+    waiting: Option<(u64, Then)>,
+    /// Quitting is in progress: after each document, the next one with unsaved changes is asked about.
+    quitting: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -79,6 +83,29 @@ enum Bar {
     Closed,
     Find(String),
     Goto(String),
+}
+
+/// What follows a dialog about unsaved changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Then {
+    /// Close that tab.
+    Close,
+    /// Go on quitting: ask about the next document, or leave.
+    Quit,
+}
+
+enum Modal {
+    /// The document with this id has unsaved changes: save, discard or cancel.
+    Unsaved { id: u64, then: Then },
+    /// Something failed, and the user must know.
+    Error { title: String, body: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answer {
+    Save,
+    Discard,
+    Cancel,
 }
 
 fn bar_id() -> iced::widget::Id {
@@ -126,7 +153,9 @@ pub enum Message {
     FindPrevious,
     /// Closes the bar, or leaves the preferences or the shortcuts.
     Escape,
+    /// Quit, or the window's close button: asks about each document with unsaved changes first.
     Quit,
+    Ask(Answer),
     ShowHelp,
     ShowAbout,
     /// Open this address in the browser.
@@ -164,7 +193,9 @@ impl App {
             ratio: 0.5,
             window_width: 0.0,
             bar: Bar::Closed,
-            quit_armed: false,
+            modal: None,
+            waiting: None,
+            quitting: false,
         };
         let open = path.map_or_else(Task::none, |p| Task::done(Message::Opened(vec![p])));
         let size = iced::window::oldest().and_then(iced::window::size).map(|s| Message::Window(s.width));
@@ -191,6 +222,7 @@ impl App {
     pub fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
             iced::system::theme_changes().map(Message::ThemeChanged),
+            iced::window::close_requests().map(|_| Message::Quit),
             iced::window::resize_events().map(|(_, size)| Message::Window(size.width)),
             iced::event::listen_with(|event, _status, _window| match event {
                 iced::Event::Keyboard(keyboard::Event::KeyPressed {
@@ -207,17 +239,41 @@ impl App {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        // while a question is open, only its answer (and Esc, which is Cancel) goes through
+        if self.modal.is_some()
+            && matches!(
+                message,
+                Message::Edit(_)
+                    | Message::Open
+                    | Message::NewTab
+                    | Message::SwitchTab(_)
+                    | Message::CloseTab(_)
+                    | Message::CloseActive
+                    | Message::CycleTab(_)
+                    | Message::Save
+                    | Message::SaveAs
+                    | Message::Compile
+                    | Message::FindOpen
+                    | Message::GotoOpen
+                    | Message::FindNext
+                    | Message::FindPrevious
+                    | Message::ShowPreferences
+                    | Message::ShowHelp
+                    | Message::ShowAbout
+                    | Message::Quit
+            )
+        {
+            return Task::none();
+        }
         match message {
             Message::Edit(action) => {
                 if matches!(action, code_view::Action::Click { .. }) {
                     self.bar = Bar::Closed;
                 }
-                self.quit_armed = false;
                 let doc = self.doc_mut();
                 let steps = doc.editor.undo_steps();
                 let restores = matches!(action, code_view::Action::Undo | code_view::Action::Redo);
                 doc.dirty |= action.is_edit();
-                doc.close_armed = false;
                 doc.editor.perform(action);
                 // undo and redo leave the text different from what was saved, unless they did nothing
                 doc.dirty |= restores && doc.editor.undo_steps() != steps;
@@ -267,7 +323,8 @@ impl App {
                     Key::CouldNotRead,
                     &[("path", &path.display().to_string()), ("error", &error)],
                 );
-                self.doc_mut().say(text, true);
+                self.doc_mut().say(text.clone(), true);
+                self.modal = Some(Modal::Error { title: i18n::t(Key::CouldNotOpenTitle).to_owned(), body: text });
             }
             Message::NewTab => {
                 let id = self.take_id();
@@ -294,13 +351,20 @@ impl App {
                 let (id, name) = (doc.id, if doc.path.is_some() { doc.name() } else { "document.mom".into() });
                 return Task::perform(pick_save(name), move |path| Message::SavePicked(id, path));
             }
-            Message::SavePicked(_, None) => {}
+            Message::SavePicked(id, None) => {
+                if self.waiting.is_some_and(|(w, _)| w == id) {
+                    self.give_up();
+                }
+            }
             Message::SavePicked(id, Some(path)) => {
                 if let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) {
                     return doc.save_to(path);
                 }
             }
             Message::Saved(id, Ok(())) => {
+                if let Some(task) = self.after_save(id) {
+                    return task;
+                }
                 if let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) {
                     if std::mem::take(&mut doc.compile_after_save) || self.config.compile_on_save {
                         return doc.compile(&self.config);
@@ -308,12 +372,14 @@ impl App {
                 }
             }
             Message::Saved(id, Err(error)) => {
+                self.give_up();
                 if let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) {
                     // The text did not reach the disk: it is still unsaved.
                     doc.dirty = true;
                     doc.compile_after_save = false;
-                    doc.say(error, true);
+                    doc.say(error.clone(), true);
                 }
+                self.modal = Some(Modal::Error { title: i18n::t(Key::CouldNotSaveTitle).to_owned(), body: error });
             }
             Message::Compile if !self.compiler_found => {}
             Message::Compile if self.doc().path.is_some() && !self.doc().dirty => {
@@ -399,20 +465,19 @@ impl App {
             Message::FindNext => return self.find_step(true, false),
             Message::FindPrevious => return self.find_step(false, false),
             Message::Escape => {
-                if self.bar != Bar::Closed {
+                if self.modal.is_some() {
+                    return self.update(Message::Ask(Answer::Cancel));
+                } else if self.bar != Bar::Closed {
                     self.bar = Bar::Closed;
                 } else {
                     self.screen = Screen::Document;
                 }
             }
             Message::Quit => {
-                if self.docs.iter().any(|d| d.dirty) && !self.quit_armed {
-                    self.quit_armed = true;
-                    self.doc_mut().say(i18n::t(Key::UnsavedQuit).to_owned(), true);
-                } else {
-                    return iced::exit();
-                }
+                self.quitting = true;
+                return self.continue_quit();
             }
+            Message::Ask(answer) => return self.answer(answer),
             Message::ShowHelp => self.screen = Screen::Help,
             Message::ShowAbout => self.screen = Screen::About,
             Message::OpenUrl(address) => open_url(address),
@@ -467,14 +532,19 @@ impl App {
         ])
     }
 
+    /// Closes a tab, asking first when it has unsaved changes.
     fn close(&mut self, id: u64) -> Task<Message> {
         let Some(at) = self.docs.iter().position(|d| d.id == id) else { return Task::none() };
-        let doc = &mut self.docs[at];
-        if doc.dirty && !doc.close_armed {
-            doc.close_armed = true;
-            doc.say(i18n::t(Key::UnsavedClose).to_owned(), true);
+        if self.docs[at].dirty {
+            self.modal = Some(Modal::Unsaved { id, then: Then::Close });
             return self.activate(at);
         }
+        self.remove(id)
+    }
+
+    /// Closes a tab for good; the last one leaves an empty document in its place.
+    fn remove(&mut self, id: u64) -> Task<Message> {
+        let Some(at) = self.docs.iter().position(|d| d.id == id) else { return Task::none() };
         if let Some(job) = self.docs.remove(at).job {
             job.cancel();
         }
@@ -484,6 +554,62 @@ impl App {
         }
         let shown = if at < self.active { self.active - 1 } else { self.active.min(self.docs.len() - 1) };
         self.activate(shown)
+    }
+
+    /// Asks about the first document with unsaved changes, or leaves when there is none.
+    fn continue_quit(&mut self) -> Task<Message> {
+        if let Some(at) = self.docs.iter().position(|d| d.dirty) {
+            self.modal = Some(Modal::Unsaved { id: self.docs[at].id, then: Then::Quit });
+            return self.activate(at);
+        }
+        for doc in &self.docs {
+            if let Some(job) = &doc.job {
+                job.cancel();
+            }
+        }
+        iced::exit()
+    }
+
+    fn answer(&mut self, answer: Answer) -> Task<Message> {
+        let Some(Modal::Unsaved { id, then }) = self.modal.take() else { return Task::none() };
+        let Some(at) = self.docs.iter().position(|d| d.id == id) else { return Task::none() };
+        match answer {
+            Answer::Cancel => {
+                self.quitting = false;
+                Task::none()
+            }
+            Answer::Discard => match then {
+                Then::Close => self.remove(id),
+                Then::Quit => {
+                    self.docs[at].dirty = false;
+                    self.continue_quit()
+                }
+            },
+            Answer::Save => {
+                self.waiting = Some((id, then));
+                self.active = at;
+                match self.docs[at].path.clone() {
+                    Some(path) => self.docs[at].save_to(path),
+                    None => self.update(Message::SaveAs),
+                }
+            }
+        }
+    }
+
+    /// A save that a dialog asked for has finished: go on with what it was for.
+    fn after_save(&mut self, id: u64) -> Option<Task<Message>> {
+        let (waiting, then) = self.waiting.filter(|(w, _)| *w == id)?;
+        self.waiting = None;
+        Some(match then {
+            Then::Close => self.remove(waiting),
+            Then::Quit => self.continue_quit(),
+        })
+    }
+
+    /// The save a dialog asked for did not happen.
+    fn give_up(&mut self) {
+        self.waiting = None;
+        self.quitting = false;
     }
 
     /// Tells every preview how wide its pane is (the panes are one pixel apart).
@@ -497,7 +623,7 @@ impl App {
 
     pub fn view(&self) -> Element<'_, Message> {
         let p = Palette::of(self.mode);
-        match self.screen {
+        let base: Element<'_, Message> = match self.screen {
             Screen::Preferences => {
                 let doc = self.doc();
                 preferences::view(&self.config, &p, doc.status_error.then_some(doc.status.as_str())).map(Message::Preferences)
@@ -505,7 +631,56 @@ impl App {
             Screen::Help => help::view(&p, Message::Escape, Message::ShowAbout),
             Screen::About => about::view(&p, Message::Escape, Message::OpenUrl),
             Screen::Document => column![self.document_view(&p), self.status_bar(&p)].into(),
+        };
+        match &self.modal {
+            Some(modal) => stack![base, self.modal_view(&p, modal)].into(),
+            None => base,
         }
+    }
+
+    /// A question over a dimmed window.
+    fn modal_view<'a>(&'a self, p: &Palette, modal: &'a Modal) -> Element<'a, Message> {
+        let p = *p;
+        let button = |label: Key, answer: Answer, strong: bool, danger: bool| {
+            button(text(i18n::t(label)).size(13)).padding([6, 16]).on_press(Message::Ask(answer)).style(theme::dialog_button(p, strong, danger))
+        };
+        let (title, body, actions) = match modal {
+            Modal::Unsaved { id, .. } => {
+                let name = self.docs.iter().find(|d| d.id == *id).map(Doc::name).unwrap_or_default();
+                (
+                    i18n::t(Key::SaveChangesTitle).to_owned(),
+                    i18n::fill(Key::SaveChangesBody, &[("name", &name)]),
+                    row![
+                        button(Key::Cancel, Answer::Cancel, false, false),
+                        button(Key::Discard, Answer::Discard, false, true),
+                        button(Key::Save, Answer::Save, true, false),
+                    ],
+                )
+            }
+            Modal::Error { title, body } => (title.clone(), body.clone(), row![button(Key::Close, Answer::Cancel, true, false)]),
+        };
+        let card = container(
+            column![
+                text(title).size(15),
+                text(body).size(13).color(p.dim),
+                container(actions.spacing(8)).width(Fill).align_x(iced::alignment::Horizontal::Right),
+            ]
+            .spacing(14),
+        )
+        .width(420)
+        .padding(20)
+        .style(move |_| container::Style {
+            background: Some(p.bg.into()),
+            border: iced::Border { color: p.dim, width: 1.0, radius: 0.0.into() },
+            ..container::Style::default()
+        });
+        // a click outside the card is Cancel, and keeps the click from reaching what is behind
+        mouse_area(container(card).center(Fill).style(|_| container::Style {
+            background: Some(Color { a: 0.55, ..Color::BLACK }.into()),
+            ..container::Style::default()
+        }))
+        .on_press(Message::Ask(Answer::Cancel))
+        .into()
     }
 
     fn document_view(&self, p: &Palette) -> Element<'_, Message> {
@@ -523,7 +698,7 @@ impl App {
         let id = doc.id;
         let panes = PaneGrid::new(&self.panes, |_, pane, _| {
             pane_grid::Content::new(match pane {
-                Pane::Editor => editor::view(&doc.editor, &p, true, true, self.bar == Bar::Closed),
+                Pane::Editor => editor::view(&doc.editor, &p, true, true, self.bar == Bar::Closed && self.modal.is_none()),
                 Pane::Preview => doc.preview.view(&p).map(move |m| Message::Preview(id, m)),
             })
         })
@@ -817,8 +992,14 @@ mod tests {
         app.doc_mut().dirty = true;
         let id = app.doc().id;
         let _ = app.update(Message::CloseTab(id));
-        assert!(app.doc().close_armed && app.doc().status_error);
+        // a question is open, and nothing else goes through until it is answered
+        assert!(matches!(app.modal, Some(Modal::Unsaved { .. })));
+        let _ = app.update(Message::NewTab);
+        assert_eq!(app.docs.len(), 1);
+        let _ = app.update(Message::Ask(Answer::Cancel));
+        assert_eq!(app.docs.len(), 1);
         let _ = app.update(Message::CloseTab(id));
+        let _ = app.update(Message::Ask(Answer::Discard));
         assert_eq!(app.docs.len(), 1);
         assert!(app.doc().is_blank() && app.doc().id != id);
     }

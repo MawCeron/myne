@@ -196,6 +196,19 @@ pub fn choices(p: Palette) -> impl Fn(&Theme) -> menu::Style {
     }
 }
 
+/// A button of a dialog: bordered, `strong` for the one most people want, `danger` for the one that loses something.
+pub fn dialog_button(p: Palette, strong: bool, danger: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, status| {
+        let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        button::Style {
+            background: Some(if strong { if hovered { p.dim } else { p.fg } } else if hovered { p.hover } else { p.surface }.into()),
+            text_color: if strong { p.bg } else if danger { p.error } else { p.fg },
+            border: Border { color: if strong { p.fg } else { p.border }, width: 1.0, radius: 0.0.into() },
+            ..button::Style::default()
+        }
+    }
+}
+
 /// A one-pixel horizontal line under the heading of a section.
 pub fn rule<'a, Message: 'a>(p: Palette) -> iced::Element<'a, Message> {
     container(iced::widget::Space::new().height(1.0))

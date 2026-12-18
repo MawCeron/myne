@@ -46,8 +46,6 @@ pub struct Doc {
     pub compile_after_save: bool,
     /// Scroll offset and size of the text area, `(x, y, width, height)`.
     pub viewport: (f32, f32, f32, f32),
-    /// Closing asked once while there were unsaved changes: asking again discards them.
-    pub close_armed: bool,
 }
 
 impl Doc {
@@ -65,7 +63,6 @@ impl Doc {
             run: 0,
             compile_after_save: false,
             viewport: (0.0, 0.0, 0.0, 0.0),
-            close_armed: false,
         }
     }
 
@@ -177,7 +174,6 @@ impl Doc {
         let _ = self.editor.document().write_to(&mut bytes);
         self.path = Some(path.clone());
         self.dirty = false;
-        self.close_armed = false;
         self.say(String::new(), false);
         let id = self.id;
         Task::perform(
