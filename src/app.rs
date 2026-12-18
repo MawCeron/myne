@@ -1011,10 +1011,6 @@ impl App {
             let body = container(body).width(Length::Fixed(TAB_WIDTH)).height(TAB_HEIGHT).clip(true).style(fill(shade));
             let body = iced::widget::mouse_area(body).on_enter(Message::HoverTab(Some(doc.id))).on_exit(Message::HoverTab(None));
             bar = bar.push(body);
-            // a hairline only between two tabs that are both closed; the open one needs none
-            let next_closed = at + 1 != self.active && at + 1 < self.docs.len();
-            let line = if !on && next_closed { p.border } else { p.surface };
-            bar = bar.push(container(Space::new().width(1)).height(TAB_HEIGHT).style(fill(line)));
         }
         // the + hugs the last tab: a small square button with a hairline and softened corners
         let plus = button(text("+").size(14).width(Fill).align_x(Center))
