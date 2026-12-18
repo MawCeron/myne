@@ -52,6 +52,8 @@ fn main() -> iced::Result {
             position: window::Position::Centered,
             // closing asks about unsaved changes first
             exit_on_close_request: false,
+            // 64x64 pixels, RGBA, drawn from data/icons/hicolor/scalable/apps/dev.calmecac.Myne.svg
+            icon: window::icon::from_rgba(include_bytes!("../assets/icon-64.rgba").to_vec(), 64, 64).ok(),
             platform_specific: window::settings::PlatformSpecific {
                 application_id: APP_ID.into(),
                 ..Default::default()
