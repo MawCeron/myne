@@ -62,6 +62,7 @@ const EDITING: Section = Section {
         (&[&["Ctrl", "←"], &["Ctrl", "→"]], Key::MoveByWord),
         (&[&["Ctrl", "Backspace"], &["Ctrl", "Delete"]], Key::DeleteWord),
         (&[&["Ctrl", "Home"], &["Ctrl", "End"]], Key::DocumentEnds),
+        (&[&["Alt", "Z"]], Key::WrapLines),
     ],
 };
 

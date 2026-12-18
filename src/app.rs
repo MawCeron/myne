@@ -156,6 +156,8 @@ pub enum Message {
     Zoom(preview::Message),
     Log(log::Message),
     ToggleLog,
+    /// Turn the wrapping of long lines on or off.
+    ToggleWrap,
     ShowPreferences,
     Preferences(preferences::Message),
     Resized(pane_grid::ResizeEvent),
@@ -291,6 +293,7 @@ impl App {
                     | Message::Compile
                     | Message::FindOpen
                     | Message::GotoOpen
+                    | Message::ToggleWrap
                     | Message::FindNext
                     | Message::FindPrevious
                     | Message::ShowPreferences
@@ -563,6 +566,10 @@ impl App {
             Message::ShowHelp => self.screen = Screen::Help,
             Message::ShowAbout => self.screen = Screen::About,
             Message::OpenUrl(address) => open_url(address),
+            Message::ToggleWrap => {
+                let wrap = !self.config.wrap;
+                return self.update(Message::Preferences(preferences::Message::Wrap(wrap)));
+            }
             Message::ToggleLog => {
                 let log = &mut self.doc_mut().log;
                 log.set_visible(!log.is_visible());
@@ -1044,6 +1051,10 @@ fn shortcut(key: KeyPress, modifiers: Modifiers) -> Option<Message> {
         _ => {}
     }
     let KeyPress::Character(c) = key else { return None };
+    // Alt+Z, as in VS Code
+    if modifiers.alt() && !modifiers.command() && c.eq_ignore_ascii_case("z") {
+        return Some(Message::ToggleWrap);
+    }
     if !modifiers.command() {
         return None;
     }
@@ -1096,6 +1107,8 @@ mod tests {
         assert!(matches!(press("S", Modifiers::CTRL | Modifiers::SHIFT), Some(Message::SaveAs)));
         assert!(matches!(press("L", Modifiers::CTRL | Modifiers::SHIFT), Some(Message::ToggleLog)));
         assert!(matches!(press(",", Modifiers::CTRL), Some(Message::ShowPreferences)));
+        assert!(matches!(press("z", Modifiers::ALT), Some(Message::ToggleWrap)));
+        assert!(press("z", Modifiers::empty()).is_none());
         assert!(matches!(press("=", Modifiers::CTRL), Some(Message::Zoom(preview::Message::ZoomIn))));
         assert!(matches!(
             shortcut(KeyPress::Named(keyboard::key::Named::F5), Modifiers::empty()),
