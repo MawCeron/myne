@@ -135,6 +135,8 @@ pub enum Message {
     ThemeChanged(Mode),
     Open,
     Opened(Vec<PathBuf>),
+    /// The folder picked for the font path, if one was.
+    FontFolder(Option<PathBuf>),
     Loaded(PathBuf, Result<String, String>),
     NewTab,
     SwitchTab(u64),
@@ -599,6 +601,24 @@ impl App {
             Message::ShowPreferences => self.screen = Screen::Preferences,
             Message::Preferences(preferences::Message::Back) => return self.back_to_document(),
             Message::Preferences(preferences::Message::About) => self.screen = Screen::About,
+            Message::Preferences(preferences::Message::BrowseFonts) => {
+                return Task::perform(pick_folder(), Message::FontFolder);
+            }
+            Message::FontFolder(folder) => {
+                if let Some(folder) = folder {
+                    // more folders are added to the ones already there, the way the path itself works
+                    let mut folders: Vec<PathBuf> =
+                        std::env::split_paths(&self.config.font_path).filter(|p| !p.as_os_str().is_empty()).collect();
+                    if !folders.contains(&folder) {
+                        folders.push(folder);
+                    }
+                    if let Ok(joined) = std::env::join_paths(folders) {
+                        return self.update(Message::Preferences(preferences::Message::FontPath(
+                            joined.to_string_lossy().into_owned(),
+                        )));
+                    }
+                }
+            }
             Message::Preferences(change) => {
                 self.change_preferences(change);
                 // the editor may have changed how it lays the text out: keep the cursor in view
@@ -1120,6 +1140,10 @@ async fn pick_open() -> Vec<PathBuf> {
         .pick_files()
         .await
         .map_or_else(Vec::new, |files| files.into_iter().map(|f| f.path().to_path_buf()).collect())
+}
+
+async fn pick_folder() -> Option<PathBuf> {
+    rfd::AsyncFileDialog::new().pick_folder().await.map(|f| f.path().to_path_buf())
 }
 
 async fn pick_save(name: String) -> Option<PathBuf> {

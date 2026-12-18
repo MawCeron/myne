@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The preferences screen: what the config file holds, edited in place.
 
-use iced::widget::{checkbox, column, container, pick_list, text, text_input};
+use iced::widget::{checkbox, column, container, pick_list, row, scrollable, text, text_input};
 use iced::{Center, Element, Fill};
 
 use crate::config::{Config, ThemeSetting};
@@ -33,6 +33,8 @@ pub enum Message {
     CompileOnSave(bool),
     Command(String),
     FontPath(String),
+    /// Ask for a folder to add to the font path.
+    BrowseFonts,
     Tables(bool),
     Equations(bool),
     Diagrams(bool),
@@ -60,7 +62,7 @@ pub fn apply(config: &mut Config, message: Message) {
         Message::Wrap(v) => config.wrap = v,
         Message::Theme(v) => config.theme = v,
         Message::Language(choice) => config.language = choice.0.map_or_else(String::new, |l| l.code().into()),
-        Message::Back | Message::About => {}
+        Message::Back | Message::About | Message::BrowseFonts => {}
     }
 }
 
@@ -94,7 +96,15 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
         let heading = iced::widget::row![theme::glyph(icon, p.dim), text(i18n::t(title)).size(12).color(p.dim)]
             .spacing(8)
             .align_y(Center);
-        column![heading, theme::rule(p), column(items).spacing(8)].spacing(10)
+        // each section is a card: a surface a little off the page, with soft corners
+        container(column![heading, column(items).spacing(8)].spacing(12))
+            .padding([14, 16])
+            .width(Fill)
+            .style(move |_| container::Style {
+                background: Some(p.surface.into()),
+                border: iced::Border { color: p.border, width: 1.0, radius: 8.0.into() },
+                ..container::Style::default()
+            })
     };
     let form = column![
         section(
@@ -136,13 +146,21 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
                     .on_input(Message::Command)
                     .style(theme::field(p))
                     .into(),
-                text(i18n::t(Key::FontPath)).size(12).color(p.dim).into(),
-                text_input("/path/to/fonts", &config.font_path)
-                    .size(13)
-                    .padding([5, 8])
-                    .on_input(Message::FontPath)
-                    .style(theme::field(p))
-                    .into(),
+                column![
+                    row![
+                        text_input("/path/to/fonts", &config.font_path)
+                            .size(13)
+                            .padding([5, 8])
+                            .on_input(Message::FontPath)
+                            .style(theme::field(p)),
+                        theme::icon(p, theme::action!("open"), i18n::t(Key::ChooseFolder), Some(Message::BrowseFonts)),
+                    ]
+                    .spacing(4)
+                    .align_y(Center),
+                    text(i18n::t(Key::FontPath)).size(11).color(iced::Color { a: 0.75, ..p.dim }),
+                ]
+                .spacing(4)
+                .into(),
                 check(config.compile_on_save, Key::CompileOnSave, Message::CompileOnSave).into(),
             ],
         ),
@@ -168,7 +186,7 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
         Some(error) => form.push(text(error).size(13).color(p.error)),
         None => form,
     };
-    column![top, container(form).padding(32).center_x(Fill).height(Fill)].into()
+    column![top, scrollable(container(form).padding(32).center_x(Fill)).height(Fill)].into()
 }
 
 #[cfg(test)]

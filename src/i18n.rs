@@ -87,6 +87,7 @@ pub enum Key {
     CompileOnSave,
     CompileCommand,
     FontPath,
+    ChooseFolder,
     Preprocessors,
     Tables,
     Equations,
@@ -172,7 +173,7 @@ pub enum Key {
 }
 
 #[cfg(test)]
-const ALL_KEYS: &[Key] = &[Key::Untitled, Key::New, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::CopyLog, Key::Appearance, Key::ThemeSystem, Key::ThemeLight, Key::ThemeDark, Key::Editor, Key::WrapLines, Key::PreviousPage, Key::NextPage, Key::LogCopied, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::FontPath, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::AboutMyne, Key::AboutText, Key::Version, Key::Developer, Key::License, Key::Website, Key::MomDocs, Key::ReportIssue, Key::SectionFiles, Key::SectionEditing, Key::SectionSearch, Key::SectionOutput, Key::SectionApp, Key::Undo, Key::Redo, Key::SelectAll, Key::Copy, Key::Cut, Key::Paste, Key::MoveByWord, Key::DeleteWord, Key::DocumentEnds, Key::PressToCompile, Key::SaveAs, Key::CloseTab, Key::NextTab, Key::PreviousTab, Key::Find, Key::FindNext, Key::FindPrevious, Key::GoToLine, Key::ZoomIn, Key::ZoomOut, Key::ZoomFit, Key::Quit, Key::Shortcuts, Key::Line, Key::NoMatches, Key::Cancel, Key::Discard, Key::Close, Key::SaveChangesTitle, Key::SaveChangesBody, Key::CouldNotOpenTitle, Key::CouldNotSaveTitle, Key::PlainText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
+const ALL_KEYS: &[Key] = &[Key::Untitled, Key::New, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::CopyLog, Key::Appearance, Key::ThemeSystem, Key::ThemeLight, Key::ThemeDark, Key::Editor, Key::WrapLines, Key::PreviousPage, Key::NextPage, Key::LogCopied, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::FontPath, Key::ChooseFolder, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::AboutMyne, Key::AboutText, Key::Version, Key::Developer, Key::License, Key::Website, Key::MomDocs, Key::ReportIssue, Key::SectionFiles, Key::SectionEditing, Key::SectionSearch, Key::SectionOutput, Key::SectionApp, Key::Undo, Key::Redo, Key::SelectAll, Key::Copy, Key::Cut, Key::Paste, Key::MoveByWord, Key::DeleteWord, Key::DocumentEnds, Key::PressToCompile, Key::SaveAs, Key::CloseTab, Key::NextTab, Key::PreviousTab, Key::Find, Key::FindNext, Key::FindPrevious, Key::GoToLine, Key::ZoomIn, Key::ZoomOut, Key::ZoomFit, Key::Quit, Key::Shortcuts, Key::Line, Key::NoMatches, Key::Cancel, Key::Discard, Key::Close, Key::SaveChangesTitle, Key::SaveChangesBody, Key::CouldNotOpenTitle, Key::CouldNotSaveTitle, Key::PlainText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
 
 pub fn text(lang: Lang, key: Key) -> &'static str {
     match (key, lang) {
@@ -223,6 +224,8 @@ pub fn text(lang: Lang, key: Key) -> &'static str {
         (Key::CompileCommand, Lang::En) => "Command",
         (Key::CompileCommand, Lang::Es) => "Comando",
         (Key::FontPath, Lang::En) => "More font folders for groff (GROFF_FONT_PATH); a fonts folder next to the document is found by itself",
+        (Key::ChooseFolder, Lang::En) => "Choose a folder",
+        (Key::ChooseFolder, Lang::Es) => "Elegir una carpeta",
         (Key::FontPath, Lang::Es) => "Más carpetas de fuentes para groff (GROFF_FONT_PATH); una carpeta fonts junto al documento se encuentra sola",
         (Key::Preprocessors, Lang::En) => "Preprocessors",
         (Key::Preprocessors, Lang::Es) => "Preprocesadores",
