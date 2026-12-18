@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=2,3&height=200&text=Myne&fontSize=50&fontAlignY=35&desc=Write%20groff%20documents%20with%20mom.%20See%20the%20PDF%20as%20you%20save.&descAlignY=55&fontColor=ffffff" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=blur&color=0:1A2438,100:5F8DD3&height=200&text=Myne&fontSize=55&fontAlign=50&desc=Write%20groff%20documents%20with%20mom.%20See%20the%20PDF%20as%20you%20save.&descAlignY=70&stroke=E0E0E0&strokeWidth=2&fontColor=FFFFFF" width="100%" />
 
 <img src="data/icons/hicolor/scalable/apps/dev.calmecac.Myne.svg" alt="" height="96">
 
@@ -36,7 +36,7 @@ Writing with mom usually takes an editor in one window, a terminal running `pdfm
 
 groff comes from your system. Myne does not bundle it, and it starts without it, telling you what is missing.
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1A2438,100:5F8DD3&height=1" width="100%" />
 
 ## Highlights
 
@@ -87,7 +87,7 @@ Light or dark as the desktop says, or the one you choose. The interface is in En
 
 A compilation that produces no PDF keeps the previous one on screen and says so in a banner.
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1A2438,100:5F8DD3&height=1" width="100%" />
 
 ## Installation
 
@@ -142,7 +142,7 @@ The build does not install anything. To get the menu entry, copy the desktop fil
 
 </details>
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1A2438,100:5F8DD3&height=1" width="100%" />
 
 ## The name and the icon
 
@@ -160,7 +160,7 @@ a shumil's cry. In the icon, a blue shumil sits on a sheet of ruled paper.
 The icon is an original drawing, not art from the series. *Ascendance of a
 Bookworm* and its characters belong to their authors.
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1A2438,100:5F8DD3&height=1" width="100%" />
 
 ## Usage
 
@@ -175,7 +175,7 @@ Opening a document also shows its PDF, if one was compiled before.
 name and a `.pdf` extension. Compilation runs from the source's directory, so
 `.so`, images and other relative paths resolve as they would from a terminal.
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1A2438,100:5F8DD3&height=1" width="100%" />
 
 ## Keyboard shortcuts
 
@@ -257,7 +257,7 @@ fails.
 settings portal. If your desktop does not publish its color scheme, set
 Appearance to light or dark in Preferences.
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1A2438,100:5F8DD3&height=1" width="100%" />
 
 ## How it works
 
@@ -315,7 +315,7 @@ myne/
 
 `compiler.rs` does not depend on the interface, so its parser is tested without a window.
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=2,3&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1A2438,100:5F8DD3&height=1" width="100%" />
 
 ## Project health
 
@@ -369,7 +369,7 @@ information. Fira Code is under the SIL Open Font License; its text is in
 <!-- readme-gen:start:footer -->
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=2,3&height=100&section=footer" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=blur&color=0:1A2438,100:5F8DD3&height=100&section=footer&reversal=true&stroke=E0E0E0&strokeWidth=2&textBg=false" width="100%" />
 
 Built by [Mauricio Cerón Medina](https://github.com/MawCeron)
 
