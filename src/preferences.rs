@@ -22,6 +22,7 @@ impl std::fmt::Display for Choice {
 pub enum Message {
     CompileOnSave(bool),
     Command(String),
+    FontPath(String),
     Tables(bool),
     Equations(bool),
     Diagrams(bool),
@@ -36,6 +37,7 @@ pub fn apply(config: &mut Config, message: Message) {
     match message {
         Message::CompileOnSave(v) => config.compile_on_save = v,
         Message::Command(v) => config.command = v,
+        Message::FontPath(v) => config.font_path = v,
         Message::Tables(v) => config.tbl = v,
         Message::Equations(v) => config.eqn = v,
         Message::Diagrams(v) => config.pic = v,
@@ -92,6 +94,13 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
                     .size(13)
                     .padding([5, 8])
                     .on_input(Message::Command)
+                    .style(theme::field(p))
+                    .into(),
+                text(i18n::t(Key::FontPath)).size(12).color(p.dim).into(),
+                text_input("/path/to/fonts", &config.font_path)
+                    .size(13)
+                    .padding([5, 8])
+                    .on_input(Message::FontPath)
                     .style(theme::field(p))
                     .into(),
                 check(config.compile_on_save, Key::CompileOnSave, Message::CompileOnSave).into(),

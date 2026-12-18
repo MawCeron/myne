@@ -15,6 +15,8 @@ use crate::compiler::CompileOptions;
 pub struct Config {
     pub compile_on_save: bool,
     pub command: String,
+    /// Folders with fonts for groff besides the project's own (`GROFF_FONT_PATH`), separated as `PATH` is.
+    pub font_path: String,
     pub tbl: bool,
     pub eqn: bool,
     pub pic: bool,
@@ -29,6 +31,7 @@ impl Default for Config {
         Self {
             compile_on_save: true,
             command: "pdfmom".into(),
+            font_path: String::new(),
             tbl: false,
             eqn: false,
             pic: false,
@@ -94,6 +97,7 @@ impl Config {
     pub fn compile_options(&self) -> CompileOptions {
         CompileOptions {
             command: self.command.clone(),
+            font_path: self.font_path.clone(),
             tbl: self.tbl,
             eqn: self.eqn,
             pic: self.pic,

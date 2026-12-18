@@ -176,6 +176,8 @@ pub enum CompileError {
 pub struct CompileOptions {
     /// Command line, parsed with shell rules (e.g. `pdfmom` or `pdfmom -k`).
     pub command: String,
+    /// Extra font folders for groff, separated as `PATH` is; may be empty.
+    pub font_path: String,
     pub tbl: bool,
     pub eqn: bool,
     pub pic: bool,
@@ -350,9 +352,10 @@ pub fn run(
     let tmp = temp_path(dir, stem);
 
     let mut command = Command::new(&argv[0]);
-    if let Some(fonts) = project_fonts(dir) {
-        // the project's fonts first, then whatever the environment already had
-        let mut paths = vec![fonts];
+    // the project's fonts first, then the ones from the preferences, then whatever the environment had
+    let mut paths: Vec<PathBuf> = project_fonts(dir).into_iter().collect();
+    paths.extend(std::env::split_paths(&request.options.font_path).filter(|p| !p.as_os_str().is_empty()));
+    if !paths.is_empty() {
         paths.extend(std::env::var_os("GROFF_FONT_PATH").iter().flat_map(std::env::split_paths));
         if let Ok(joined) = std::env::join_paths(paths) {
             command.env("GROFF_FONT_PATH", joined);
@@ -652,6 +655,7 @@ mod tests {
     fn options(command: &str) -> CompileOptions {
         CompileOptions {
             command: command.into(),
+            font_path: String::new(),
             tbl: false,
             eqn: false,
             pic: false,
