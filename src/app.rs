@@ -484,6 +484,8 @@ impl App {
             Message::ToggleLog => {
                 let log = &mut self.doc_mut().log;
                 log.set_visible(!log.is_visible());
+                // the panes are laid out differently with the log open, and forget where they were scrolled
+                return self.restore_scroll();
             }
             Message::ShowPreferences => self.screen = Screen::Preferences,
             Message::Preferences(preferences::Message::Back) => self.screen = Screen::Document,
@@ -517,6 +519,11 @@ impl App {
     fn activate(&mut self, at: usize) -> Task<Message> {
         self.active = at;
         self.screen = Screen::Document;
+        Task::batch([self.restore_scroll(), self.fit_previews()])
+    }
+
+    /// Puts the text and the preview back where this document had them.
+    fn restore_scroll(&self) -> Task<Message> {
         let doc = self.doc();
         let (x, y, _, _) = doc.viewport;
         Task::batch([
@@ -528,7 +535,6 @@ impl App {
                 preview::scroll_id(),
                 scrollable::AbsoluteOffset { x: Some(0.0), y: Some(doc.preview.scroll_y()) },
             ),
-            self.fit_previews(),
         ])
     }
 
@@ -687,14 +693,16 @@ impl App {
         let p = *p;
         let doc = self.doc();
         let mut page = column![self.toolbar(&p), self.tabs(&p)];
-        if let Some(bar) = self.bar_view(&p) {
-            page = page.push(bar);
-        }
-        if !self.compiler_found {
+        // an empty slot when there is no bar or notice, so what follows keeps its place in the tree and
+        // its state (the scroll positions) when one appears
+        page = page.push(self.bar_view(&p).unwrap_or_else(|| Space::new().into()));
+        page = page.push(if self.compiler_found {
+            Element::from(Space::new())
+        } else {
             let program = shlex::split(&self.config.command).and_then(|a| a.into_iter().next()).unwrap_or_default();
             let notice = i18n::fill(Key::CompilerNotFound, &[("program", &program)]);
-            page = page.push(container(text(notice).size(13).color(p.error)).padding([6, 12]).width(Fill).style(theme::bar(p)));
-        }
+            container(text(notice).size(13).color(p.error)).padding([6, 12]).width(Fill).style(theme::bar(p)).into()
+        });
         let id = doc.id;
         let panes = PaneGrid::new(&self.panes, |_, pane, _| {
             pane_grid::Content::new(match pane {
