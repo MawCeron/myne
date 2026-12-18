@@ -36,6 +36,8 @@ pub struct App {
     active: usize,
     next_id: u64,
     panes: pane_grid::State<Pane>,
+    /// The window is too narrow for two columns: the editor sits over the preview.
+    stacked: bool,
     /// The panes over the log: the divider between them sets how tall the log is.
     outer: pane_grid::State<Outer>,
     mode: Mode,
@@ -107,6 +109,19 @@ pub enum Answer {
     Save,
     Discard,
     Cancel,
+}
+
+/// Below this many logical pixels the editor and the preview are stacked instead of side by side.
+const NARROW: f32 = 780.0;
+
+/// The editor and the preview, split along `axis`.
+fn side_by_side(axis: pane_grid::Axis, ratio: f32) -> pane_grid::State<Pane> {
+    pane_grid::State::with_configuration(pane_grid::Configuration::Split {
+        axis,
+        ratio,
+        a: Box::new(pane_grid::Configuration::Pane(Pane::Editor)),
+        b: Box::new(pane_grid::Configuration::Pane(Pane::Preview)),
+    })
 }
 
 fn bar_id() -> iced::widget::Id {
@@ -181,12 +196,8 @@ impl App {
             docs: vec![first],
             active: 0,
             next_id: 1,
-            panes: pane_grid::State::with_configuration(pane_grid::Configuration::Split {
-                axis: pane_grid::Axis::Vertical,
-                ratio: 0.5,
-                a: Box::new(pane_grid::Configuration::Pane(Pane::Editor)),
-                b: Box::new(pane_grid::Configuration::Pane(Pane::Preview)),
-            }),
+            panes: side_by_side(pane_grid::Axis::Vertical, 0.5),
+            stacked: false,
             outer: pane_grid::State::with_configuration(pane_grid::Configuration::Split {
                 axis: pane_grid::Axis::Horizontal,
                 ratio: 0.7,
@@ -455,6 +466,12 @@ impl App {
             Message::LogResized(event) => self.outer.resize(event.split, event.ratio.clamp(0.2, 0.9)),
             Message::Window(width) => {
                 self.window_width = width;
+                let stacked = width < NARROW;
+                if stacked != self.stacked {
+                    self.stacked = stacked;
+                    let axis = if stacked { pane_grid::Axis::Horizontal } else { pane_grid::Axis::Vertical };
+                    self.panes = side_by_side(axis, self.ratio);
+                }
                 return self.fit_previews();
             }
             Message::Command(held) => self.command_held = held,
@@ -664,7 +681,8 @@ impl App {
 
     /// Tells every preview how wide its pane is (the panes are one pixel apart).
     fn fit_previews(&mut self) -> Task<Message> {
-        let width = (self.window_width - 1.0) * (1.0 - self.ratio);
+        // stacked, the preview is as wide as the window; otherwise the pane to the right of the divider
+        let width = if self.stacked { self.window_width } else { (self.window_width - 1.0) * (1.0 - self.ratio) };
         Task::batch(self.docs.iter_mut().map(|doc| {
             let id = doc.id;
             doc.preview.update(preview::Message::ViewWidth(width)).map(move |m| Message::Preview(id, m))
@@ -1084,5 +1102,16 @@ mod tests {
         assert!(press("s", Modifiers::empty()).is_none());
         assert!(press("o", Modifiers::SHIFT).is_none());
         assert!(press("k", Modifiers::CTRL).is_none());
+    }
+
+    #[test]
+    fn a_narrow_window_stacks_the_panes_and_the_preview_takes_its_whole_width() {
+        let (mut app, _) = App::new(None);
+        let _ = app.update(Message::Window(1000.0));
+        assert!(!app.stacked);
+        let _ = app.update(Message::Window(600.0));
+        assert!(app.stacked);
+        let _ = app.update(Message::Window(1000.0));
+        assert!(!app.stacked);
     }
 }
