@@ -531,6 +531,7 @@ where
             let probe = <Renderer::Paragraph as Paragraph>::with_text(self.text("0", 1000.0));
             state.column.set(probe.min_width());
         }
+        self.editor.set_column(state.column.get());
         // The size is the visual rows by the line height, and the longest line by the column width,
         // or, when wrapping, the width of the view: the rows themselves come from the editor.
         let doc = self.editor.document();

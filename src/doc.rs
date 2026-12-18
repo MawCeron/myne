@@ -99,8 +99,13 @@ impl Doc {
         }
         let at = self.editor.cursor();
         let before = self.editor.document().line(at.line).map_or(0, |l| crate::code_view::width::columns(&l[..at.col]));
-        let left = crate::code_view::widget::text_left(true, self.editor.document().line_count(), editor::CHAR_WIDTH);
-        editor::follow_x(left + before as f32 * editor::CHAR_WIDTH, x, width)
+        // the width of a column as the widget measured it, which is not exactly 0.6 em
+        let column = match self.editor.column() {
+            c if c > 0.0 => c,
+            _ => editor::CHAR_WIDTH,
+        };
+        let left = crate::code_view::widget::text_left(true, self.editor.document().line_count(), column);
+        editor::follow_x(left + before as f32 * column, column, x, width)
     }
 
     /// Scrolls so the cursor is on screen, in both directions.

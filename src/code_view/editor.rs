@@ -82,6 +82,8 @@ pub struct Editor {
     want: Option<usize>,
     history: History,
     wrap: Option<usize>,
+    /// Width of one column in pixels, as the widget measured it; 0 until it has been drawn once.
+    column: std::cell::Cell<f32>,
     /// Where each logical line's visual rows begin. Kept here because the editor sees every edit,
     /// the application asks where the cursor is, and the widget draws from it: one source for all.
     rows: VisualRows,
@@ -123,6 +125,7 @@ impl Editor {
             want: None,
             history: History::default(),
             wrap: None,
+            column: std::cell::Cell::new(0.0),
             rows: VisualRows::new(),
             rows_dirty: Some((0, usize::MAX)),
             preedit: None,
@@ -136,6 +139,16 @@ impl Editor {
 
     pub fn wrap(&self) -> Option<usize> {
         self.wrap
+    }
+
+    /// The width of a column in pixels, or 0 before the first draw.
+    pub fn column(&self) -> f32 {
+        self.column.get()
+    }
+
+    /// The widget reports the width it measured for a column.
+    pub fn set_column(&self, column: f32) {
+        self.column.set(column);
     }
 
     pub fn rows(&self) -> &VisualRows {
