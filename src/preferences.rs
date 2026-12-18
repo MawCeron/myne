@@ -30,6 +30,8 @@ pub enum Message {
     ShowLogOnError(bool),
     Language(Choice),
     Back,
+    /// Open the About screen.
+    About,
 }
 
 /// Applies a change to the config. `Back` changes nothing in it.
@@ -44,7 +46,7 @@ pub fn apply(config: &mut Config, message: Message) {
         Message::Bibliography(v) => config.refer = v,
         Message::ShowLogOnError(v) => config.show_log_on_error = v,
         Message::Language(choice) => config.language = choice.0.map_or_else(String::new, |l| l.code().into()),
-        Message::Back => {}
+        Message::Back | Message::About => {}
     }
 }
 
@@ -61,6 +63,11 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
         iced::widget::row![
             theme::icon(p, theme::action!("back"), i18n::t(Key::Back), Some(Message::Back)),
             text(i18n::t(Key::Preferences)).size(13),
+            iced::widget::Space::new().width(Fill),
+            iced::widget::button(text(i18n::t(Key::AboutMyne)).size(13))
+                .padding([0, 12])
+                .on_press(Message::About)
+                .style(theme::link(p)),
         ]
         .spacing(2)
         .align_y(Center),
