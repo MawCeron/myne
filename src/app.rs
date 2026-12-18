@@ -958,12 +958,13 @@ impl App {
                     .clip(true)
                     .style(move |_| container::Style {
                         background: Some(if on { p.bg } else { p.surface }.into()),
-                        border: p.edge(),
+                        // the open tab has a firmer outline than the rest, to stand out from the bar
+                        border: iced::Border { color: if on { p.dim } else { p.border }, ..p.edge() },
                         ..container::Style::default()
                     }),
             );
         }
-        bar = bar.push(button(text("+").size(14)).padding([0, 10]).on_press(Message::NewTab).style(theme::link(p)));
+        bar = bar.push(button(text("+").size(14)).padding([0, 8]).on_press(Message::NewTab).style(theme::link(p)));
         container(bar).width(Fill).height(TAB_HEIGHT).style(theme::bar(p)).into()
     }
 
