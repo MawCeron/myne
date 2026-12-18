@@ -889,9 +889,8 @@ impl App {
         let p = *p;
         let doc = self.doc();
         let mut page = column![self.toolbar(&p), self.tabs(&p)];
-        // an empty slot when there is no bar or notice, so what follows keeps its place in the tree and
-        // its state (the scroll positions) when one appears
-        page = page.push(self.bar_view(&p).unwrap_or_else(|| Space::new().into()));
+        // an empty slot when there is no notice, so what follows keeps its place in the tree and its
+        // state (the scroll positions) when one appears
         page = page.push(if self.compiler_found {
             Element::from(Space::new())
         } else {
@@ -902,7 +901,13 @@ impl App {
         let id = doc.id;
         let panes = PaneGrid::new(&self.panes, |_, pane, _| {
             pane_grid::Content::new(match pane {
-                Pane::Editor => editor::view(&doc.editor, &p, self.config.wrap, true, self.bar == Bar::Closed && self.modal.is_none()),
+                // the find and go-to-line bar belongs to the text, so it sits over the editor only; an empty
+                // slot when closed keeps the editor's state in the tree
+                Pane::Editor => column![
+                    self.bar_view(&p).unwrap_or_else(|| Space::new().into()),
+                    editor::view(&doc.editor, &p, self.config.wrap, true, self.bar == Bar::Closed && self.modal.is_none()),
+                ]
+                .into(),
                 Pane::Preview => {
                     let view = doc.preview.view(&p, self.command_held).map(move |m| Message::Preview(id, m));
                     if doc.preview.page_count() > 0 {
@@ -969,10 +974,9 @@ impl App {
                 .on_submit(Message::BarSubmit)
                 .size(13)
                 .padding([3, 8])
-                .width(260)
+                .width(Fill)
                 .style(theme::field(p)),
             text(info).size(12).color(p.dim),
-            Space::new().width(Fill),
         ]
         .spacing(10)
         .align_y(Center);
