@@ -56,6 +56,8 @@ pub struct App {
     controls_hidden_at: Option<std::time::Instant>,
     /// The pointer is over that bar, which then stays where it is.
     over_controls: bool,
+    /// The tab the pointer is over.
+    hovered_tab: Option<u64>,
     /// The bar under the tabs, when one is open.
     bar: Bar,
     /// A question the window is waiting on; nothing behind it takes input meanwhile.
@@ -193,6 +195,7 @@ pub enum Message {
     Quit,
     Ask(Answer),
     ShowHelp,
+    HoverTab(Option<u64>),
     /// Put this text on the clipboard.
     CopyText(String),
     /// The pointer went onto or off the page and zoom bar.
@@ -232,6 +235,7 @@ impl App {
             command_held: false,
             controls_hidden_at: None,
             over_controls: false,
+            hovered_tab: None,
             bar: Bar::Closed,
             modal: None,
             waiting: None,
@@ -480,6 +484,7 @@ impl App {
                 }
             }
             Message::Preview(_, preview::Message::Moved) => self.controls_hidden_at = None,
+            Message::HoverTab(tab) => self.hovered_tab = tab,
             Message::CopyText(text) => return iced::clipboard::write(text),
             Message::OverControls(over) => {
                 self.over_controls = over;
@@ -993,15 +998,18 @@ impl App {
                     .padding([0, 10])
                     .width(Fill)
                     .on_press(Message::SwitchTab(doc.id))
-                    .style(theme::link(p)),
-                button(text("×").size(14).color(color)).padding([0, 6]).on_press(Message::CloseTab(doc.id)).style(theme::link(p)),
+                    .style(bare(p)),
+                button(text("×").size(14).color(color)).padding([0, 6]).on_press(Message::CloseTab(doc.id)).style(bare(p)),
             ]
             .align_y(Center);
             let body = column![
                 container(Space::new().height(2)).width(Fill).style(fill(if on { p.dim } else { iced::Color::TRANSPARENT })),
                 footed(tab.into(), if on { p.bg } else { p.border }, TAB_HEIGHT - 2.0),
             ];
-            let body = container(body).width(Length::Fixed(TAB_WIDTH)).height(TAB_HEIGHT).clip(true).style(fill(if on { p.bg } else { p.surface }));
+            // the whole tab answers to the pointer, not each of its buttons
+            let shade = if on { p.bg } else if self.hovered_tab == Some(doc.id) { p.hover } else { p.surface };
+            let body = container(body).width(Length::Fixed(TAB_WIDTH)).height(TAB_HEIGHT).clip(true).style(fill(shade));
+            let body = iced::widget::mouse_area(body).on_enter(Message::HoverTab(Some(doc.id))).on_exit(Message::HoverTab(None));
             bar = bar.push(body);
             bar = bar.push(container(Space::new().width(1)).height(TAB_HEIGHT).style(fill(p.border)));
         }
@@ -1138,6 +1146,11 @@ fn split_style(p: Palette) -> impl Fn(&iced::Theme) -> pane_grid::Style {
         picked_split: pane_grid::Line { color: p.dim, width: 2.0 },
         hovered_split: pane_grid::Line { color: p.dim, width: 2.0 },
     }
+}
+
+/// A button with no box of its own: the tab around it is what changes.
+fn bare(p: Palette) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
+    move |_, _| button::Style { background: None, text_color: p.fg, border: iced::border::rounded(0), ..button::Style::default() }
 }
 
 /// A plain block of colour.
