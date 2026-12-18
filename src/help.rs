@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of keyboard shortcuts, by section.
 
-use iced::widget::{button, column, container, row, scrollable, text};
+use iced::widget::{column, container, row, scrollable, text};
 use iced::{Center, Element, Fill};
 
 use crate::editor;
@@ -120,15 +120,13 @@ fn section<'a, M: 'a>(section: &Section, p: Palette) -> Element<'a, M> {
     list.into()
 }
 
-/// The screen; `back` is what its Back button says and `about` what the link to About says.
-pub fn view<'a, M: Clone + 'a>(p: &Palette, back: M, about: M) -> Element<'a, M> {
+/// The screen; `back` is what its Back button says.
+pub fn view<'a, M: Clone + 'a>(p: &Palette, back: M) -> Element<'a, M> {
     let p = *p;
     let top = container(
         row![
             theme::icon(p, theme::action!("back"), i18n::t(Key::Back), Some(back)),
             text(i18n::t(Key::Shortcuts)).size(13),
-            iced::widget::Space::new().width(Fill),
-            button(text(i18n::t(Key::AboutMyne)).size(13)).padding([0, 12]).on_press(about).style(theme::link(p)),
         ]
         .spacing(2)
         .align_y(Center),

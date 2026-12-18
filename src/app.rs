@@ -185,7 +185,6 @@ pub enum Message {
     Quit,
     Ask(Answer),
     ShowHelp,
-    ShowAbout,
     /// Open this address in the browser.
     OpenUrl(&'static str),
 }
@@ -309,7 +308,6 @@ impl App {
                     | Message::FindPrevious
                     | Message::ShowPreferences
                     | Message::ShowHelp
-                    | Message::ShowAbout
                     | Message::Quit
             )
         {
@@ -587,7 +585,6 @@ impl App {
             }
             Message::Ask(answer) => return self.answer(answer),
             Message::ShowHelp => self.screen = Screen::Help,
-            Message::ShowAbout => self.screen = Screen::About,
             Message::OpenUrl(address) => open_url(address),
             Message::ToggleWrap => {
                 let wrap = !self.config.wrap;
@@ -768,7 +765,7 @@ impl App {
                 let doc = self.doc();
                 preferences::view(&self.config, &p, doc.status_error.then_some(doc.status.as_str())).map(Message::Preferences)
             }
-            Screen::Help => help::view(&p, Message::Escape, Message::ShowAbout),
+            Screen::Help => help::view(&p, Message::Escape),
             Screen::About => about::view(&p, Message::Escape, Message::OpenUrl),
             Screen::Document => column![self.document_view(&p), self.status_bar(&p)].into(),
         };
