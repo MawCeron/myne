@@ -29,7 +29,7 @@ const BAR_HEIGHT: f32 = 32.0;
 const TAB_HEIGHT: f32 = 28.0;
 const TAB_WIDTH: f32 = 170.0;
 /// How long the page and zoom bar stays after the pointer last moved over the preview.
-const CONTROLS_HOLD: std::time::Duration = std::time::Duration::from_millis(1500);
+const CONTROLS_HOLD: std::time::Duration = std::time::Duration::from_millis(2500);
 /// Seconds the bar takes to come in and to go out.
 const CONTROLS_FADE_IN: f32 = 0.15;
 const CONTROLS_FADE_OUT: f32 = 0.35;
