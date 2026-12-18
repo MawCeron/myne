@@ -32,7 +32,7 @@ impl Highlighter {
     pub fn new(syntax: Syntax) -> Highlighter {
         Highlighter {
             syntax,
-            checkpoints: vec![State::default()],
+            checkpoints: vec![State],
         }
     }
 

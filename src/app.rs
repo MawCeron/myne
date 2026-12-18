@@ -836,7 +836,7 @@ impl App {
                 preferences::view(&self.config, &p, doc.status_error.then_some(doc.status.as_str())).map(Message::Preferences)
             }
             Screen::Help => help::view(&p, Message::Escape),
-            Screen::About => about::view(&p, Message::Escape, Message::OpenUrl, Message::CopyText(format!("{}", env!("CARGO_PKG_VERSION")))),
+            Screen::About => about::view(&p, Message::Escape, Message::OpenUrl, Message::CopyText(env!("CARGO_PKG_VERSION").to_string())),
             Screen::Document => column![self.document_view(&p), self.status_bar(&p)].into(),
         };
         match &self.modal {
