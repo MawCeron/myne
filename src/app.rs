@@ -175,6 +175,8 @@ pub enum Message {
     FindPrevious,
     /// Closes the bar, or leaves the preferences or the shortcuts.
     Escape,
+    /// The mark that says the log was copied goes away.
+    LogMarkGone(u64, u32),
     /// Quit, or the window's close button: asks about each document with unsaved changes first.
     Quit,
     Ask(Answer),
@@ -452,12 +454,23 @@ impl App {
                 let id = doc.id;
                 return doc.preview.update(message).map(move |m| Message::Preview(id, m));
             }
+            Message::LogMarkGone(id, number) => {
+                if let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) {
+                    doc.log.unmark_copied(number);
+                }
+            }
             Message::Log(log::Message::Clear) => self.doc_mut().log.clear(),
             Message::Log(log::Message::Copy) => {
                 let text = self.doc().log.as_text();
                 // the status bar says it was done
                 self.doc_mut().say(i18n::t(Key::LogCopied).to_owned(), false);
-                return iced::clipboard::write(text);
+                let number = self.doc_mut().log.mark_copied();
+                let id = self.doc().id;
+                let wait = Task::perform(
+                    blocking::run(|| std::thread::sleep(std::time::Duration::from_millis(1500))),
+                    move |()| Message::LogMarkGone(id, number),
+                );
+                return Task::batch([iced::clipboard::write(text), wait]);
             }
             Message::Log(log::Message::Jump(line)) => {
                 let at = Position::new(line.saturating_sub(1) as usize, 0);

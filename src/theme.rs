@@ -123,9 +123,20 @@ pub fn glyph<'a, M: 'a>(bytes: &'static [u8], color: Color) -> Element<'a, M> {
 
 /// An icon button in the colour of the text, dimmed when it has nothing to do; its name shows on hover.
 pub fn icon<'a, M: Clone + 'a>(p: Palette, bytes: &'static [u8], label: &str, message: Option<M>) -> Element<'a, M> {
+    icon_padded(p, bytes, label, message, 10.0)
+}
+
+/// An icon button with `pad` pixels at each side, for icons that sit close together.
+pub fn icon_padded<'a, M: Clone + 'a>(
+    p: Palette,
+    bytes: &'static [u8],
+    label: &str,
+    message: Option<M>,
+    pad: f32,
+) -> Element<'a, M> {
     let color = if message.is_some() { p.fg } else { Color { a: 0.5, ..p.dim } };
     tooltip(
-        button(glyph(bytes, color)).padding([0, 10]).on_press_maybe(message).style(link(p)),
+        button(glyph(bytes, color)).padding([0.0, pad]).on_press_maybe(message).style(link(p)),
         container(text(label.to_owned()).size(12)).padding([2, 6]).style(bar(p)),
         tooltip::Position::Bottom,
     )

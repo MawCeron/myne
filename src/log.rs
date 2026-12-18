@@ -30,11 +30,14 @@ pub struct Log {
     visible: bool,
     /// File name of the document being compiled: only the rows about it can jump to a line.
     source: String,
+    /// Number of the last copy while its mark is shown; 0 when there is none.
+    copied: u32,
+    copies: u32,
 }
 
 impl Log {
     pub fn new() -> Self {
-        Self { entries: Vec::new(), visible: false, source: String::new() }
+        Self { entries: Vec::new(), visible: false, source: String::new(), copied: 0, copies: 0 }
     }
 
     pub fn is_visible(&self) -> bool {
@@ -43,6 +46,19 @@ impl Log {
 
     pub fn set_visible(&mut self, visible: bool) {
         self.visible = visible;
+    }
+
+    /// Shows the mark of a copy; returns the number that takes it away.
+    pub fn mark_copied(&mut self) -> u32 {
+        self.copies += 1;
+        self.copied = self.copies;
+        self.copied
+    }
+
+    pub fn unmark_copied(&mut self, number: u32) {
+        if self.copied == number {
+            self.copied = 0;
+        }
     }
 
     pub fn clear(&mut self) {
@@ -103,8 +119,13 @@ impl Log {
             theme::glyph(theme::action!("log"), p.dim),
             text(i18n::t(Key::Log)).size(13),
             Space::new().width(Fill),
-            theme::icon(p, theme::action!("copy"), i18n::t(Key::CopyLog), (!self.entries.is_empty()).then_some(Message::Copy)),
-            theme::icon(p, theme::action!("clear"), i18n::t(Key::ClearLog), Some(Message::Clear)),
+            if self.copied > 0 {
+                // a check in place of the sheets, for a moment: it was copied
+                theme::icon_padded(p, theme::action!("success"), i18n::t(Key::LogCopied), Some(Message::Copy), 6.0)
+            } else {
+                theme::icon_padded(p, theme::action!("copy"), i18n::t(Key::CopyLog), (!self.entries.is_empty()).then_some(Message::Copy), 6.0)
+            },
+            theme::icon_padded(p, theme::action!("clear"), i18n::t(Key::ClearLog), Some(Message::Clear), 6.0),
         ]
         .spacing(8)
         .padding(iced::Padding { left: 12.0, right: 2.0, ..iced::Padding::ZERO })
@@ -207,5 +228,16 @@ mod tests {
         log.push(Diagnostic { message: "boom".into(), severity: Severity::Error, ..diag(Some("troff"), Some("a.mom"), Some(3)) });
         log.note(Severity::Error, "done".into());
         assert_eq!(log.as_text(), "== Compiling a.mom\nboom [troff · a.mom:3]\ndone\n");
+    }
+
+    #[test]
+    fn a_copy_mark_goes_away_only_when_its_own_timer_ends() {
+        let mut log = Log::new();
+        let first = log.mark_copied();
+        let second = log.mark_copied();
+        log.unmark_copied(first);
+        assert!(log.copied > 0);
+        log.unmark_copied(second);
+        assert_eq!(log.copied, 0);
     }
 }
