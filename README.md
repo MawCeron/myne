@@ -4,39 +4,39 @@
 
 # Myne
 
-A desktop editor for groff documents written with the mom macros. Write on the
-left, read the PDF on the right; every save compiles it.
+An editor for groff documents written with the mom macros. The text is on the
+left and the compiled PDF on the right, and it updates when you save.
 
-[![License](https://img.shields.io/github/license/calmecac-dev/myne?style=for-the-badge)](LICENSE)
+[![License](https://img.shields.io/github/license/MawCeron/myne?style=for-the-badge)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-1.92+-000000?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org)
-[![GTK](https://img.shields.io/badge/GTK-4.14+-4A86CF?style=for-the-badge&logo=gtk&logoColor=white)](https://www.gtk.org)
+[![iced](https://img.shields.io/badge/iced-0.14-4A86CF?style=for-the-badge)](https://iced.rs)
 
 <img src="data/screenshots/main-window.png" alt="Myne with a mom document in the editor on the left and its compiled PDF on the right" width="100%">
 
 </div>
 
 > [!NOTE]
-> Early development: there are no releases or packages yet. Myne builds from
-> source and has been tested on Ubuntu 24.04 and Fedora 45. The interface follows the system language, with Spanish translated.
+> Early development. There are no releases or packages yet; Myne builds from
+> source. It runs on Linux. On Windows and macOS it compiles and passes its
+> tests in CI, but nobody has used it there yet, and there is no installer.
 
 ---
 
 ## About
 
-Writing with mom usually means an editor in one window, a terminal running
-`pdfmom` in another and a PDF viewer in a third, reloading by hand. Myne puts
-the three together, in the way TeXmaker does for LaTeX: an editor, a PDF
-preview and a compilation log, with compilation on save.
+Writing with mom usually takes an editor in one window, a terminal running
+`pdfmom` in another and a PDF viewer in a third, which you reload by hand. Myne
+puts the three in one window, the way TeXmaker does for LaTeX: an editor, a PDF
+preview and a compilation log.
 
-It runs on Linux only, under Wayland or X11. groff itself comes from your
-distribution; Myne does not bundle it.
+groff comes from your system. Myne does not bundle it, and it starts without it,
+telling you what is missing.
 
 ### Built with
 
-[![GTK 4](https://img.shields.io/badge/GTK%204-gray?style=for-the-badge&logo=gtk&logoColor=white)](https://www.gtk.org)
-[![libadwaita](https://img.shields.io/badge/libadwaita-gray?style=for-the-badge)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
-[![GtkSourceView](https://img.shields.io/badge/GtkSourceView%205-gray?style=for-the-badge)](https://gitlab.gnome.org/GNOME/gtksourceview)
-[![Poppler](https://img.shields.io/badge/Poppler-gray?style=for-the-badge)](https://poppler.freedesktop.org)
+[![iced](https://img.shields.io/badge/iced-gray?style=for-the-badge)](https://iced.rs)
+[![pdfium](https://img.shields.io/badge/pdfium-gray?style=for-the-badge)](https://pdfium.googlesource.com/pdfium/)
+[![Fira Code](https://img.shields.io/badge/Fira%20Code-gray?style=for-the-badge)](https://github.com/tonsky/FiraCode)
 [![groff](https://img.shields.io/badge/groff-gray?style=for-the-badge)](https://www.gnu.org/software/groff/)
 
 ---
@@ -61,28 +61,28 @@ Bookworm* and its characters belong to their authors.
 
 ## Features
 
-- Compiles with `pdfmom` on every save, or on demand with `F5`, without ever
-  blocking the window
-- Keeps the previous PDF on screen when a compilation fails, with a banner
-  saying so
-- Keeps the page, the scroll position and the zoom when the PDF is reloaded
-- Shows groff's messages as they arrive, one row each, marked as error or
-  warning with the program, file and line that reported them; the log opens by
-  itself when something fails
-- Never runs two compilations at once: a new save cancels the one in progress
-  and starts over with the latest text
-- Renders only the pages near the viewport, at the zoom and screen scale in
-  use, so long documents stay responsive and sharp on HiDPI screens
-- Fits the page to the width by default, with `Ctrl` + wheel, buttons and
-  shortcuts to zoom
-- Lets you turn on the tbl, eqn, pic and refer preprocessors, change the
-  command, stop compiling on save and pick the interface language, from
-  Preferences
-- Follows the system's light or dark style in the editor
-- Speaks the system language, with Spanish translated and more welcome (see
-  [docs/translating.md](docs/translating.md))
-- Asks before throwing away unsaved changes, on closing or opening another file
-- Starts without groff installed, and says what is missing
+- Compiles with `pdfmom` on save or with `F5`, without blocking the window. A
+  new save cancels the run in progress and starts again with the latest text.
+- Keeps the previous PDF on screen when a compilation produces none, and says so
+  in a banner.
+- Keeps the page, the scroll position and the zoom when the PDF reloads.
+- Shows groff's messages as they arrive, one row each, with the program, file
+  and line that reported them. A row about your document takes you to that
+  line. The log opens by itself when something fails, and it can be copied.
+- Draws only the pages near the viewport, at the zoom and screen scale in use,
+  so long documents stay quick and sharp on HiDPI screens.
+- Fits the page to the width, and zooms with the buttons, the shortcuts or
+  `Ctrl` and the wheel. The page and zoom controls float over the preview and
+  appear when the pointer moves over it.
+- Opens several documents in tabs, with search and go to line over the text.
+- Wraps long lines, and `Alt+Z` turns that on and off.
+- Follows the system's light or dark style, or stays on the one you choose.
+- Looks for a `fonts` folder next to the document, or in a folder above it, and
+  gives it to groff. Preferences takes more font folders.
+- Has the interface in English and Spanish, and more languages are welcome (see
+  [docs/translating.md](docs/translating.md)).
+- Asks before discarding unsaved changes, whether you close a tab, open a file
+  or quit.
 
 ---
 
@@ -90,32 +90,22 @@ Bookworm* and its characters belong to their authors.
 
 ### From source
 
-Install the build dependencies. Debian, Ubuntu:
+You need Rust 1.92 or later and groff to compile documents. groff is not
+needed to build Myne.
 
 ```bash
-sudo apt install libgtk-4-dev libadwaita-1-dev libgtksourceview-5-dev libpoppler-glib-dev blueprint-compiler groff
-```
-
-Fedora:
-
-```bash
-sudo dnf install gtk4-devel libadwaita-devel gtksourceview5-devel poppler-glib-devel blueprint-compiler groff
-```
-
-Then build and run:
-
-```bash
-git clone https://github.com/calmecac-dev/myne.git
+git clone https://github.com/MawCeron/myne.git
 cd myne
-cargo run --release
+cargo build --release
 ```
 
-Building needs Rust 1.92 or later, GTK 4.14, libadwaita 1.5, GtkSourceView 5.12
-and Poppler 0.82. groff is only needed to compile documents, not to build.
+The preview needs the pdfium library. Put `libpdfium.so` (`pdfium.dll` or
+`libpdfium.dylib` elsewhere) in the folder of the executable, or install it on
+the system. [docs/development.md](docs/development.md) says where to get a build
+of it. Without the library Myne still starts and shows the error in the preview.
 
-There is no install target yet: the desktop file and the icon in `data/` are
-not copied anywhere by the build. The translations are inside the program:
-pick Spanish in the preferences, or start it with `LANG=es_ES.UTF-8`.
+There is no install target yet. The desktop file and the icon in `data/` are
+not copied anywhere by the build.
 
 ---
 
@@ -128,85 +118,111 @@ myne report.mom       # open a document
 
 Opening a document also shows its PDF, if one was compiled before.
 
-`Ctrl+S` saves and compiles. The PDF is written next to the source, with the
-same name and a `.pdf` extension, and compilation runs from the source's
-directory, so `.so`, images and other relative paths resolve as they would
-from a terminal.
+`Ctrl+S` saves and compiles. The PDF is written next to the source with the same
+name and a `.pdf` extension. Compilation runs from the source's directory, so
+`.so`, images and other relative paths resolve as they would from a terminal.
 
 ---
 
 ## Keyboard shortcuts
 
-`Ctrl+?` lists them in the app.
+`F1` lists them in the app. On macOS `Ctrl` is `Cmd`, except in `Ctrl+Tab`.
 
 | Shortcut | Action |
 |---|---|
+| `Ctrl+N` or `Ctrl+T` | New tab |
 | `Ctrl+O` | Open a document |
 | `Ctrl+S` | Save, and compile |
 | `Ctrl+Shift+S` | Save as |
-| `F5` | Compile the saved file without saving again |
-| `Ctrl+Shift+L` | Show or hide the compilation log |
+| `Ctrl+W` | Close the tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
+| `Ctrl+F` | Find |
+| `F3` / `Shift+F3` | Next / previous match |
+| `Ctrl+G` | Go to line |
+| `F5` | Compile |
+| `Ctrl+Shift+L` | Show or hide the log |
 | `Ctrl++` / `Ctrl+-` | Zoom in / out |
 | `Ctrl+0` | Fit the page to the width |
-| `Ctrl` + wheel | Zoom |
+| `Ctrl` and wheel | Zoom |
+| `Alt+Z` | Turn line wrapping on or off |
 | `Ctrl+,` | Preferences |
-| `Ctrl+?` | Keyboard shortcuts |
+| `F1` | Keyboard shortcuts |
 | `Ctrl+Q` | Quit, asking first about unsaved changes |
+
+---
+
+## Preferences
+
+Preferences opens with `Ctrl+,`. Every change applies at once and is saved to
+`config.toml` in the `myne` folder of your configuration directory
+(`~/.config/myne/` on Linux).
+
+| Setting | What it does |
+|---|---|
+| Language | The interface language, or the system's |
+| Appearance | The system's theme, light or dark |
+| Wrap long lines | Wraps text at the edge of the editor |
+| Show the log on errors | Opens the log when a compilation fails |
+| Command | The program that compiles, `pdfmom` by default |
+| Extra font folders | Folders added to `GROFF_FONT_PATH` |
+| Compile on save | Compiles each time you save |
+| Tables, equations, diagrams, bibliography | Turns on tbl, eqn, pic and refer |
 
 ---
 
 ## Details worth knowing
 
-**Sources are read as UTF-8.** Myne always passes `-k` to `pdfmom`. Without
-it, groff reads the file as Latin-1 and every accented letter comes out wrong in
-the PDF. Files that are not valid UTF-8 are refused when opening, with the
-reason.
+Sources are read as UTF-8. Myne passes `-k` to `pdfmom` so groff does not read
+the file as Latin-1, which would garble every accented letter. A file that is not
+valid UTF-8 is refused when opening, with the reason.
 
-**A failed compilation never touches the PDF.** `pdfmom` writes to a hidden
-temporary file beside the source, which is renamed over the PDF only if the
-compilation succeeded. The viewer never sees a half-written file.
+A compilation succeeds when groff exits with status 0 and leaves a PDF. groff
+often prints errors on stderr and still writes a usable file, so those messages
+go to the log and the PDF is used. `pdfmom` writes to a hidden temporary file
+beside the source, and that file replaces the PDF only on success, so the
+preview never sees a half-written one and a failed run keeps the old PDF.
 
-**Errors count, not just the exit status.** groff exits with status 0 even
-after reporting errors, so any message marked `error` or `fatal error`, and
-any error from mom itself, counts as a failure. Warnings do not.
+Cancelling stops every process of the run. `pdfmom` starts groff, troff, preconv
+and gropdf, so each compilation gets its own process group on Linux and macOS,
+and `taskkill` ends the tree on Windows.
 
-**Cancelling stops every process.** `pdfmom` starts groff, troff, preconv and
-gropdf. Each compilation runs in its own process group, and cancelling it
-stops the whole group, so a burst of saves leaves nothing running behind.
-
-**The PDF is read into memory.** The viewer loads the file's bytes rather than
-the path, so it neither depends on the file staying on disk nor keeps it open.
-
-**Preferences live in a file.** They are kept in `~/.config/myne/config.toml`
-and written from the Preferences window, which applies every change at once,
-except the language, which waits for the next start.
+Fonts of your own need groff to find their description files. Myne looks for a
+`fonts` folder holding `devpdf/` next to the document and in the folders above
+it, and sets `GROFF_FONT_PATH` for the run. The folders in Preferences come after
+it, and so does a `GROFF_FONT_PATH` you had already set.
 
 ---
 
 ## Troubleshooting
 
-**The banner says it cannot find `pdfmom`.** Install groff (`sudo apt install
-groff` on Debian and Ubuntu, `sudo dnf install groff` on Fedora), or check the
-command in Preferences. Myne looks for the program in `PATH` when it starts and
-whenever the command changes.
+**The banner says it cannot find `pdfmom`.** Install groff, or check the command
+in Preferences. Myne looks for the program in `PATH` when it starts and whenever
+the command changes.
+
+**The preview shows an error about pdfium.** The library was not found. Put it
+next to the executable, or install it where the system looks for libraries.
 
 **A message in the log has no file or line.** groff did not give one. troff
-omits the location, for instance, when a `.so` on the last line of a file
+leaves out the location when, for instance, a `.so` on the last line of a file
 fails.
+
+**The system theme is ignored on Linux.** Myne asks the desktop through the
+settings portal. If your desktop does not publish its color scheme, set
+Appearance to light or dark in Preferences.
 
 ---
 
 ## How it works
 
-Myne is one Rust process with a GTK 4 and libadwaita window. The interface is
-described in Blueprint files under `data/ui/`, compiled at build time and
-embedded in the binary as a GResource, together with the icons and the
-stylesheet.
+Myne is one Rust program. The window is built with
+[iced](https://iced.rs) and drawn by software, with no GPU needed. The text
+widget in `src/code_view/` is the editor's own, and Fira Code, with its
+ligatures, is bundled.
 
-Compilation runs `pdfmom` as a child process through `gio::Subprocess` and
-reads its stderr line by line on the main loop, with no threads of its own.
-The PDF is drawn with Poppler on Cairo surfaces, one page at a time in idle
-time, and only for the pages near the viewport.
+Compilation runs `pdfmom` as a child process and reads its stderr line by line.
+The PDF is drawn with pdfium, one page at a time on a worker thread, and only for
+the pages near the viewport. Nothing slow runs on the thread that draws the
+window.
 
 ---
 
@@ -214,32 +230,32 @@ time, and only for the pages near the viewport.
 
 ```
 myne/
+├── assets/            Fira Code and the window icon
 ├── data/
-│   ├── icons/         The application icon and the Open and Save icons
+│   ├── icons/         The application icon and the interface icons
 │   ├── screenshots/   The screenshot in this README
-│   ├── ui/            Blueprint files: the window, Preferences and the shortcuts
-│   ├── dev.calmecac.Myne.desktop
-│   ├── myne.gresource.xml
-│   └── style.css
+│   └── dev.calmecac.Myne.desktop
 ├── docs/              Development notes, translating and the roadmap
 ├── src/
-│   ├── application.rs Actions, shortcuts and the About dialog
+│   ├── app.rs         The window's state and what each message does
+│   ├── code_view/     The text editor widget
 │   ├── compiler.rs    Running pdfmom and parsing groff's messages
 │   ├── config.rs      Preferences in TOML
-│   ├── editor.rs      Helpers for the source editor
-│   ├── log_panel.rs   The compilation log
-│   ├── preferences.rs The Preferences window
-│   ├── viewer.rs      The PDF viewer
-│   ├── window.rs      The main window: files, compilation and status
+│   ├── doc.rs         One open document
+│   ├── i18n.rs        The interface texts
+│   ├── log.rs         The compilation log
+│   ├── pdf.rs         Drawing PDF pages with pdfium
+│   ├── preferences.rs The Preferences screen
+│   ├── preview.rs     The PDF viewer
+│   ├── theme.rs       Colors and the look of the widgets
 │   └── main.rs
-├── build.rs           Compiles the Blueprint files and the GResource
 ├── CHANGELOG.md
 ├── Cargo.toml
 └── LICENSE
 ```
 
-`compiler.rs` depends on glib and gio only, not on GTK, so its parser is tested
-without a display.
+`compiler.rs` does not depend on the interface, so its parser is tested without
+a window.
 
 ---
 
@@ -248,10 +264,10 @@ without a display.
 | Release | Focus |
 |---------|-------|
 | 0.1.0 | Editor, PDF preview and log, with compilation on save |
-| 0.2.0 | Writing comfort: mom syntax highlighting, clickable errors, macro completion, recent files |
+| 0.2.0 | Writing comfort: mom syntax highlighting, macro completion, recent files, remembering the window size |
 | 0.3.0 | Working from the PDF: selecting text, jumping from the PDF to the source, reloading on external changes |
 
-See [`docs/roadmap.md`](docs/roadmap.md) for what each release holds.
+[`docs/roadmap.md`](docs/roadmap.md) has the detail of each release.
 
 ---
 
@@ -282,4 +298,5 @@ cargo fmt --check
 ## License
 
 Distributed under the GPL-3.0-or-later license. See [LICENSE](LICENSE) for more
-information.
+information. Fira Code is under the SIL Open Font License; its text is in
+`assets/fonts/OFL.txt`.
