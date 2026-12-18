@@ -7,7 +7,7 @@ use iced::{Center, Element, Fill};
 use crate::i18n::{self, Key};
 use crate::theme::{self, Palette};
 
-pub const WEBSITE: &str = "https://github.com/MawCeron/myne";
+pub const WEBSITE: &str = "https://mawceron.dev/myne";
 /// The manual of the mom macros, the help for what is typed in the editor.
 pub const MOM_DOCS: &str = "https://www.schaffter.ca/mom/";
 pub const ISSUES: &str = "https://github.com/MawCeron/myne/issues";
