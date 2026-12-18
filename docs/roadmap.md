@@ -1,8 +1,7 @@
 # Roadmap
 
-What each release holds. Nothing has been released yet; 0.1.0 is what the
-`iced` branch builds today. The version on `main`, tagged `v0.1.0-rc1`, still
-uses GTK.
+What each release holds. 0.1.0 is the first one built with iced. The
+earlier `v0.1.0-rc1` tag still points at the GTK version.
 
 ## 0.1.0: editor, preview and log
 
@@ -26,7 +25,7 @@ Done. Myne is for Linux only; support for Windows and macOS was dropped.
 - Preferences: compile on save, the command, the tbl, eqn, pic and refer
   preprocessors, the theme, line wrapping and the log
 
-Packages for Linux (`.tar.gz`, `.deb` and `.rpm`) are built by a workflow when a version tag is pushed. 0.1.0 waits for the first tag.
+Packages for Linux (`.tar.gz`, `.deb` and `.rpm`) are built by a workflow when a version tag is pushed.
 
 ## 0.2.0: writing comfort
 
