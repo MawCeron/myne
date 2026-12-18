@@ -3,7 +3,7 @@
 //! and then from the system; a document is opened for each call, which is cheap for the documents
 //! groff makes.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use pdfium_render::prelude::*;
@@ -20,11 +20,12 @@ static PDFIUM: OnceLock<Result<Pdfium, String>> = OnceLock::new();
 fn pdfium() -> Result<&'static Pdfium, String> {
     PDFIUM
         .get_or_init(|| {
-            let beside = std::env::current_exe()
-                .ok()
-                .and_then(|exe| exe.parent().map(Pdfium::pdfium_platform_library_name_at_path));
+            // beside the executable (a build or the archive), then where the .deb and .rpm put it
+            let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf));
             beside
-                .and_then(|lib| Pdfium::bind_to_library(lib).ok())
+                .into_iter()
+                .chain([PathBuf::from("/usr/lib/myne")])
+                .find_map(|dir| Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(&dir)).ok())
                 .map(Ok)
                 .unwrap_or_else(Pdfium::bind_to_system_library)
                 .map(Pdfium::new)
