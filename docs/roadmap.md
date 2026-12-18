@@ -6,8 +6,7 @@ uses GTK.
 
 ## 0.1.0: editor, preview and log
 
-Done on Linux. The code builds and passes its tests on Windows in CI, and
-macOS is being checked. Packaging for both is not done.
+Done. Myne is for Linux only; support for Windows and macOS was dropped.
 
 - A window with an editor, a PDF preview and a collapsible compilation log,
   built with iced and drawn by software
@@ -27,8 +26,7 @@ macOS is being checked. Packaging for both is not done.
 - Preferences: compile on save, the command, the tbl, eqn, pic and refer
   preprocessors, the theme, line wrapping and the log
 
-Still to do before 0.1.0 is released: libpdfium and groff on Windows and macOS,
-and a package for each system.
+Still to do before 0.1.0 is released: a package for Linux.
 
 ## 0.2.0: writing comfort
 

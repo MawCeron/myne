@@ -26,8 +26,8 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-GitHub Actions builds and tests on Linux, Windows and macOS for every push to
-`main` and `iced`, and for pull requests (`.github/workflows/ci.yml`).
+GitHub Actions builds and tests on Linux for every push to `main` and `iced`,
+and for pull requests (`.github/workflows/ci.yml`).
 
 ## Rules the code follows
 
@@ -94,8 +94,7 @@ iced learns the desktop's color scheme through its `linux-theme-detection`
 feature, which reads the settings portal with the `mundy` crate. Without it,
 `iced::system::theme()` always answers "no preference" on Linux, and an app that
 reads that answer stays on one theme whatever the desktop says. Myne enables the
-feature in `Cargo.toml`. Windows and macOS do not need it: iced gets the theme
-from the window there.
+feature in `Cargo.toml`.
 
 The feature is off by default, and an app that turns off iced's default
 features, as the Michi apps do, loses it too. Turning it on adds `mundy` and the
@@ -109,7 +108,7 @@ Appearance setting in Preferences covers that case.
 ## PDF preview (pdfium)
 
 The preview draws pages with [pdfium](https://pdfium.googlesource.com/pdfium/).
-Myne looks for `libpdfium.so` (`pdfium.dll`, `libpdfium.dylib`) in the folder of
+Myne looks for `libpdfium.so` in the folder of
 the executable first and in the system after. For development, take a build from
 [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries/releases) and copy
 the library next to the binary:

@@ -20,8 +20,8 @@ left and the compiled PDF on the right, and it updates when you save.
 
 > [!NOTE]
 > Early development. There are no releases or packages yet; Myne builds from
-> source. It runs on Linux. On Windows and macOS it compiles and passes its
-> tests in CI, but nobody has used it there yet, and there is no installer.
+> source. It is made for Linux, under Wayland or X11. Windows and macOS are not
+> supported.
 
 ---
 
@@ -102,9 +102,8 @@ cd myne
 cargo build --release
 ```
 
-The preview needs the pdfium library. Put `libpdfium.so` (`pdfium.dll` or
-`libpdfium.dylib` elsewhere) in the folder of the executable, or install it on
-the system. [docs/development.md](docs/development.md) says where to get a build
+The preview needs the pdfium library. Put `libpdfium.so` in the folder of the
+executable, or install it on the system. [docs/development.md](docs/development.md) says where to get a build
 of it. Without the library Myne still starts and shows the error in the preview.
 
 There is no install target yet. The desktop file and the icon in `data/` are
@@ -129,7 +128,7 @@ name and a `.pdf` extension. Compilation runs from the source's directory, so
 
 ## Keyboard shortcuts
 
-`F1` lists them in the app. On macOS `Ctrl` is `Cmd`, except in `Ctrl+Tab`.
+`F1` lists them in the app.
 
 | Shortcut | Action |
 |---|---|
@@ -186,8 +185,8 @@ beside the source, and that file replaces the PDF only on success, so the
 preview never sees a half-written one and a failed run keeps the old PDF.
 
 Cancelling stops every process of the run. `pdfmom` starts groff, troff, preconv
-and gropdf, so each compilation gets its own process group on Linux and macOS,
-and `taskkill` ends the tree on Windows.
+and gropdf, so each compilation gets its own process group, and cancelling stops
+the whole group.
 
 Fonts of your own need groff to find their description files. Myne looks for a
 `fonts` folder holding `devpdf/` next to the document and in the folders above

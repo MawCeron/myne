@@ -25,5 +25,5 @@ Messages that groff itself writes are not translated.
 ## Which language is used
 
 The `language` setting (`en`, `es`, or empty to follow the system) decides. The
-system's language comes from `LC_ALL`, `LC_MESSAGES` or `LANG`, so on Windows
-and macOS it is English until the preference is set.
+system's language comes from `LC_ALL`, `LC_MESSAGES` or `LANG`, so if none
+of them is set it is English until the preference is.

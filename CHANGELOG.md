@@ -24,7 +24,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
   copied.
 - Fonts: a `fonts` folder with `devpdf/` next to the document or above it is
   given to groff, and Preferences takes more folders.
-- Light and dark themes that follow the system on Linux, Windows and macOS, and
+- Light and dark themes that follow the system, and
   a choice in Preferences.
 - Preferences for the language, the theme, line wrapping, the log, compiling on
   save, the command, and the tbl, eqn, pic and refer preprocessors.
@@ -32,10 +32,9 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - The interface in English and Spanish.
 - An About screen with the version, which can be copied, and links to the mom
   documentation, the website and the issue tracker.
-- Continuous integration that builds and tests on Linux, Windows and macOS.
+- Continuous integration that builds and tests on Linux.
 
 ### Changed
 
-- The interface moved from GTK 4 and libadwaita to iced, drawn by software, so
-  that Myne can run on Windows and macOS as well as Linux. The PDF is drawn with
-  pdfium in place of Poppler.
+- The interface moved from GTK 4 and libadwaita to iced, drawn by software.
+  The PDF is drawn with pdfium in place of Poppler. Myne is for Linux only.
