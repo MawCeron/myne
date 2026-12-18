@@ -75,6 +75,8 @@ pub enum Message {
     ViewWidth(f32),
     /// The wheel turned over the view (the application decides if that is a zoom).
     Wheel(f32),
+    /// The pointer moved over the view.
+    Moved,
     /// The screen's scale factor: pages are drawn at it, so they stay sharp on HiDPI.
     Scale(f32),
     ZoomIn,
@@ -198,7 +200,7 @@ impl Preview {
                     Task::none()
                 }
             }
-            Message::Wheel(_) => Task::none(),
+            Message::Wheel(_) | Message::Moved => Task::none(),
             Message::Scale(scale) => {
                 if (scale - self.scale).abs() < 0.01 {
                     return Task::none();
@@ -271,7 +273,7 @@ impl Preview {
         // A layer over the scrollable that takes the wheel only while zooming. The scrollable does not
         // hand the wheel to what is inside it for a moment after it scrolled, so the layer goes over it,
         // and always there so that the tree does not change when the key goes down or up.
-        let mut wheel = iced::widget::mouse_area(iced::widget::Space::new().width(Fill).height(Fill));
+        let mut wheel = iced::widget::mouse_area(iced::widget::Space::new().width(Fill).height(Fill)).on_move(|_| Message::Moved);
         if zooming {
             wheel = wheel.on_scroll(|delta| match delta {
                 iced::mouse::ScrollDelta::Lines { y, .. } | iced::mouse::ScrollDelta::Pixels { y, .. } => Message::Wheel(y),

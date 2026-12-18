@@ -28,6 +28,8 @@ use crate::theme::{self, Palette};
 const BAR_HEIGHT: f32 = 32.0;
 const TAB_HEIGHT: f32 = 28.0;
 const TAB_WIDTH: f32 = 170.0;
+/// How long after the last scroll the page and zoom bar comes back.
+const CONTROLS_RETURN: std::time::Duration = std::time::Duration::from_millis(700);
 const STATUS_HEIGHT: f32 = 24.0;
 
 pub struct App {
@@ -50,6 +52,10 @@ pub struct App {
     ratio: f32,
     window_width: f32,
     command_held: bool,
+    /// When the preview was last scrolled, while the page and zoom bar is out of the way for it.
+    controls_hidden_at: Option<std::time::Instant>,
+    /// The pointer is over that bar, which then stays where it is.
+    over_controls: bool,
     /// The bar under the tabs, when one is open.
     bar: Bar,
     /// A question the window is waiting on; nothing behind it takes input meanwhile.
@@ -187,6 +193,10 @@ pub enum Message {
     Quit,
     Ask(Answer),
     ShowHelp,
+    /// The pointer went onto or off the page and zoom bar.
+    OverControls(bool),
+    /// Time to see if the bar can come back.
+    ControlsTick,
     /// Open this address in the browser.
     OpenUrl(&'static str),
 }
@@ -218,6 +228,8 @@ impl App {
             ratio: 0.5,
             window_width: 0.0,
             command_held: false,
+            controls_hidden_at: None,
+            over_controls: false,
             bar: Bar::Closed,
             modal: None,
             waiting: None,
@@ -281,6 +293,12 @@ impl App {
                 }) => Some(Message::Escape),
                 _ => None,
             }),
+            // only while the bar is hidden: it is what wakes it up
+            if self.controls_hidden_at.is_some() {
+                iced::window::frames().map(|_| Message::ControlsTick)
+            } else {
+                Subscription::none()
+            },
             keyboard::listen().filter_map(|event| match event {
                 keyboard::Event::KeyPressed { key, modifiers, .. } => shortcut(key, modifiers),
                 _ => None,
@@ -459,7 +477,26 @@ impl App {
                     return self.update(Message::Preview(id, zoom));
                 }
             }
+            Message::Preview(_, preview::Message::Moved) => self.controls_hidden_at = None,
+            Message::OverControls(over) => {
+                self.over_controls = over;
+                if over {
+                    self.controls_hidden_at = None;
+                }
+            }
+            Message::ControlsTick => {
+                if self.controls_hidden_at.is_some_and(|at| at.elapsed() >= CONTROLS_RETURN) {
+                    self.controls_hidden_at = None;
+                }
+            }
             Message::Preview(id, message) => {
+                // the bar steps aside while the text is scrolled, unless it is being used or the wheel zooms
+                if let preview::Message::Scrolled { y, .. } = &message {
+                    let moved = self.docs.iter().find(|d| d.id == id).is_some_and(|d| (d.preview.scroll_y() - y).abs() > 0.5);
+                    if moved && !self.command_held && !self.over_controls {
+                        self.controls_hidden_at = Some(std::time::Instant::now());
+                    }
+                }
                 if let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) {
                     return doc.preview.update(message).map(move |m| Message::Preview(id, m));
                 }
@@ -861,7 +898,12 @@ impl App {
                 Pane::Preview => {
                     let view = doc.preview.view(&p, self.command_held).map(move |m| Message::Preview(id, m));
                     if doc.preview.page_count() > 0 {
-                        stack![view, self.viewer_controls(&p)].into()
+                        let controls: Element<'_, Message> = if self.controls_hidden_at.is_some() {
+                            Space::new().into()
+                        } else {
+                            self.viewer_controls(&p)
+                        };
+                        stack![view, controls].into()
                     } else {
                         view
                     }
@@ -1019,6 +1061,7 @@ impl App {
             border: iced::Border { color: p.border, width: 1.0, radius: 8.0.into() },
             ..container::Style::default()
         });
+        let pill = iced::widget::mouse_area(pill).on_enter(Message::OverControls(true)).on_exit(Message::OverControls(false));
         container(theme::halo(pill, 8.0)).width(Fill).height(Fill).padding(12).align_x(Center).align_y(iced::alignment::Vertical::Bottom).into()
     }
 
