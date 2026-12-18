@@ -1259,14 +1259,14 @@ mod tests {
 
     #[test]
     fn shortcuts_map_to_their_messages() {
-        assert!(matches!(press("o", Modifiers::CTRL), Some(Message::Open)));
-        assert!(matches!(press("s", Modifiers::CTRL), Some(Message::Save)));
-        assert!(matches!(press("S", Modifiers::CTRL | Modifiers::SHIFT), Some(Message::SaveAs)));
-        assert!(matches!(press("L", Modifiers::CTRL | Modifiers::SHIFT), Some(Message::ToggleLog)));
-        assert!(matches!(press(",", Modifiers::CTRL), Some(Message::ShowPreferences)));
+        assert!(matches!(press("o", Modifiers::COMMAND), Some(Message::Open)));
+        assert!(matches!(press("s", Modifiers::COMMAND), Some(Message::Save)));
+        assert!(matches!(press("S", Modifiers::COMMAND | Modifiers::SHIFT), Some(Message::SaveAs)));
+        assert!(matches!(press("L", Modifiers::COMMAND | Modifiers::SHIFT), Some(Message::ToggleLog)));
+        assert!(matches!(press(",", Modifiers::COMMAND), Some(Message::ShowPreferences)));
         assert!(matches!(press("z", Modifiers::ALT), Some(Message::ToggleWrap)));
         assert!(press("z", Modifiers::empty()).is_none());
-        assert!(matches!(press("=", Modifiers::CTRL), Some(Message::Zoom(preview::Message::ZoomIn))));
+        assert!(matches!(press("=", Modifiers::COMMAND), Some(Message::Zoom(preview::Message::ZoomIn))));
         assert!(matches!(
             shortcut(KeyPress::Named(keyboard::key::Named::F5), Modifiers::empty()),
             Some(Message::Compile)
@@ -1313,7 +1313,7 @@ mod tests {
     fn a_plain_letter_is_typing_and_not_a_shortcut() {
         assert!(press("s", Modifiers::empty()).is_none());
         assert!(press("o", Modifiers::SHIFT).is_none());
-        assert!(press("k", Modifiers::CTRL).is_none());
+        assert!(press("k", Modifiers::COMMAND).is_none());
     }
 
     #[test]

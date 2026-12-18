@@ -467,7 +467,8 @@ fn keys(key: &Key, modifiers: Modifiers, text: Option<&str>, page: isize) -> Key
         Key::Named(Named::Backspace) => one(if word { Action::BackspaceWord } else { Action::Backspace }),
         Key::Named(Named::Delete) => one(if word { Action::DeleteWord } else { Action::Delete }),
         Key::Named(Named::Enter) => one(Action::Enter),
-        Key::Named(Named::Tab) if modifiers.command() || select => Keys::Ignore,
+        // Ctrl+Tab belongs to the application on every system, Cmd+Tab on macOS is the system's
+        Key::Named(Named::Tab) if modifiers.command() || modifiers.control() || select => Keys::Ignore,
         Key::Named(Named::Tab) => Keys::Actions(vec![Action::Insert(' '); TAB]),
         Key::Character(c) if modifiers.command() => match c.to_ascii_lowercase().as_str() {
             "a" => one(Action::SelectAll),
@@ -1017,7 +1018,7 @@ mod tests {
 
     #[test]
     fn control_turns_arrows_and_home_end_into_word_and_document_moves() {
-        let ctrl = Modifiers::CTRL;
+        let ctrl = Modifiers::COMMAND;
         assert_eq!(
             press(named(Named::ArrowRight), ctrl, None),
             mv(Motion::WordRight, false)
@@ -1052,7 +1053,7 @@ mod tests {
             Keys::Actions(vec![Action::Backspace])
         );
         assert_eq!(
-            press(named(Named::Delete), Modifiers::CTRL, None),
+            press(named(Named::Delete), Modifiers::COMMAND, None),
             Keys::Actions(vec![Action::DeleteWord])
         );
     }
@@ -1112,14 +1113,14 @@ mod tests {
     #[test]
     fn a_shortcut_with_text_is_still_a_shortcut() {
         assert_eq!(
-            press(named(Named::End), Modifiers::CTRL, Some("1")),
+            press(named(Named::End), Modifiers::COMMAND, Some("1")),
             mv(Motion::DocEnd, false)
         );
     }
 
     #[test]
     fn control_shortcuts() {
-        let ctrl = Modifiers::CTRL;
+        let ctrl = Modifiers::COMMAND;
         assert_eq!(
             press(Key::Character("a".into()), ctrl, Some("a")),
             Keys::Actions(vec![Action::SelectAll])
@@ -1134,15 +1135,15 @@ mod tests {
     fn undo_and_redo_shortcuts() {
         let z = || Key::Character("z".into());
         assert_eq!(
-            press(z(), Modifiers::CTRL, Some("z")),
+            press(z(), Modifiers::COMMAND, Some("z")),
             Keys::Actions(vec![Action::Undo])
         );
         assert_eq!(
-            press(z(), Modifiers::CTRL | Modifiers::SHIFT, Some("Z")),
+            press(z(), Modifiers::COMMAND | Modifiers::SHIFT, Some("Z")),
             Keys::Actions(vec![Action::Redo])
         );
         assert_eq!(
-            press(Key::Character("y".into()), Modifiers::CTRL, Some("y")),
+            press(Key::Character("y".into()), Modifiers::COMMAND, Some("y")),
             Keys::Actions(vec![Action::Redo])
         );
     }
