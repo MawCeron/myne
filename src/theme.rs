@@ -116,13 +116,13 @@ pub fn link(p: Palette) -> impl Fn(&Theme, button::Status) -> button::Style {
     }
 }
 
-/// A faint dark halo around a floating panel with rounded corners of `radius`. The renderer's blurred shadow
+/// A faint dark halo around a floating panel with rounded corners of `radius`; `strength` (0 to 1) fades it. The renderer's blurred shadow
 /// paints over what is behind and leaves a dark smear, so the halo is one rounded layer behind the panel.
-pub fn halo<'a, M: 'a>(panel: impl Into<Element<'a, M>>, radius: f32) -> Element<'a, M> {
+pub fn halo<'a, M: 'a>(panel: impl Into<Element<'a, M>>, radius: f32, strength: f32) -> Element<'a, M> {
     container(panel)
         .padding(3)
         .style(move |_| container::Style {
-            background: Some(Color { a: 0.12, ..Color::BLACK }.into()),
+            background: Some(Color { a: 0.12 * strength, ..Color::BLACK }.into()),
             border: border::rounded(radius + 3.0),
             ..container::Style::default()
         })

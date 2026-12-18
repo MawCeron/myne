@@ -28,8 +28,11 @@ use crate::theme::{self, Palette};
 const BAR_HEIGHT: f32 = 32.0;
 const TAB_HEIGHT: f32 = 28.0;
 const TAB_WIDTH: f32 = 170.0;
-/// How long after the last scroll the page and zoom bar comes back.
-const CONTROLS_RETURN: std::time::Duration = std::time::Duration::from_millis(700);
+/// How long the page and zoom bar stays after the pointer last moved over the preview.
+const CONTROLS_HOLD: std::time::Duration = std::time::Duration::from_millis(1500);
+/// Seconds the bar takes to come in and to go out.
+const CONTROLS_FADE_IN: f32 = 0.15;
+const CONTROLS_FADE_OUT: f32 = 0.35;
 const STATUS_HEIGHT: f32 = 24.0;
 
 pub struct App {
@@ -52,8 +55,11 @@ pub struct App {
     ratio: f32,
     window_width: f32,
     command_held: bool,
-    /// When the preview was last scrolled, while the page and zoom bar is out of the way for it.
-    controls_hidden_at: Option<std::time::Instant>,
+    /// When the pointer last moved over the preview: the page and zoom bar shows for a while after.
+    controls_moved: Option<std::time::Instant>,
+    /// How visible the bar is, from 0 (gone) to 1, and the frame it was last updated at.
+    controls_alpha: f32,
+    controls_frame: Option<std::time::Instant>,
     /// The pointer is over that bar, which then stays where it is.
     over_controls: bool,
     /// The tab the pointer is over.
@@ -201,7 +207,7 @@ pub enum Message {
     /// The pointer went onto or off the page and zoom bar.
     OverControls(bool),
     /// Time to see if the bar can come back.
-    ControlsTick,
+    ControlsTick(std::time::Instant),
     /// Open this address in the browser.
     OpenUrl(&'static str),
 }
@@ -233,7 +239,9 @@ impl App {
             ratio: 0.5,
             window_width: 0.0,
             command_held: false,
-            controls_hidden_at: None,
+            controls_moved: None,
+            controls_alpha: 0.0,
+            controls_frame: None,
             over_controls: false,
             hovered_tab: None,
             bar: Bar::Closed,
@@ -299,9 +307,9 @@ impl App {
                 }) => Some(Message::Escape),
                 _ => None,
             }),
-            // only while the bar is hidden: it is what wakes it up
-            if self.controls_hidden_at.is_some() {
-                iced::window::frames().map(|_| Message::ControlsTick)
+            // frames only while the page and zoom bar is in view or on its way: it is what animates it
+            if self.controls_alpha > 0.0 || self.controls_moved.is_some() || self.over_controls {
+                iced::window::frames().map(Message::ControlsTick)
             } else {
                 Subscription::none()
             },
@@ -483,28 +491,25 @@ impl App {
                     return self.update(Message::Preview(id, zoom));
                 }
             }
-            Message::Preview(_, preview::Message::Moved) => self.controls_hidden_at = None,
+            Message::Preview(_, preview::Message::Moved) => self.controls_moved = Some(std::time::Instant::now()),
             Message::HoverTab(tab) => self.hovered_tab = tab,
             Message::CopyText(text) => return iced::clipboard::write(text),
-            Message::OverControls(over) => {
-                self.over_controls = over;
-                if over {
-                    self.controls_hidden_at = None;
-                }
-            }
-            Message::ControlsTick => {
-                if self.controls_hidden_at.is_some_and(|at| at.elapsed() >= CONTROLS_RETURN) {
-                    self.controls_hidden_at = None;
+            Message::OverControls(over) => self.over_controls = over,
+            Message::ControlsTick(now) => {
+                let dt = self.controls_frame.map_or(0.0, |last| now.saturating_duration_since(last).as_secs_f32()).min(0.1);
+                self.controls_frame = Some(now);
+                let wanted = self.over_controls || self.controls_moved.is_some_and(|at| at.elapsed() < CONTROLS_HOLD);
+                self.controls_alpha = if wanted {
+                    (self.controls_alpha + dt / CONTROLS_FADE_IN).min(1.0)
+                } else {
+                    (self.controls_alpha - dt / CONTROLS_FADE_OUT).max(0.0)
+                };
+                if !wanted && self.controls_alpha == 0.0 {
+                    self.controls_moved = None;
+                    self.controls_frame = None;
                 }
             }
             Message::Preview(id, message) => {
-                // the bar steps aside while the text is scrolled, unless it is being used or the wheel zooms
-                if let preview::Message::Scrolled { y, .. } = &message {
-                    let moved = self.docs.iter().find(|d| d.id == id).is_some_and(|d| (d.preview.scroll_y() - y).abs() > 0.5);
-                    if moved && !self.command_held && !self.over_controls {
-                        self.controls_hidden_at = Some(std::time::Instant::now());
-                    }
-                }
                 if let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) {
                     return doc.preview.update(message).map(move |m| Message::Preview(id, m));
                 }
@@ -911,10 +916,11 @@ impl App {
                 Pane::Preview => {
                     let view = doc.preview.view(&p, self.command_held).map(move |m| Message::Preview(id, m));
                     if doc.preview.page_count() > 0 {
-                        let controls: Element<'_, Message> = if self.controls_hidden_at.is_some() {
+                        // out of the tree when it cannot be seen, so it never takes a click unseen
+                        let controls: Element<'_, Message> = if self.controls_alpha < 0.02 {
                             Space::new().into()
                         } else {
-                            self.viewer_controls(&p)
+                            self.viewer_controls(&p, self.controls_alpha)
                         };
                         stack![view, controls].into()
                     } else {
@@ -1058,8 +1064,10 @@ impl App {
     }
 
     /// The page and zoom controls, a bar that floats over the bottom of the preview.
-    fn viewer_controls(&self, p: &Palette) -> Element<'_, Message> {
-        let p = *p;
+    fn viewer_controls(&self, p: &Palette, alpha: f32) -> Element<'_, Message> {
+        // every colour of the bar scaled by `alpha`, so it comes in and goes out gradually
+        let fade = |c: Color| Color { a: c.a * alpha, ..c };
+        let p = Palette { fg: fade(p.fg), dim: fade(p.dim), bg: fade(p.bg), border: fade(p.border), hover: fade(p.hover), ..*p };
         let doc = self.doc();
         let step = |icon: &'static [u8], label: Key, message: Message| {
             theme::icon_tipped(p, icon, i18n::t(label), Some(message), 6.0, iced::widget::tooltip::Position::Top)
@@ -1068,12 +1076,13 @@ impl App {
             step(theme::action!("page-previous"), Key::PreviousPage, Message::Page(false)),
             text(format!("{} / {}", doc.preview.current_page(), doc.preview.page_count()))
                 .size(13)
+                .color(p.fg)
                 .width(Length::Fixed(60.0))
                 .align_x(Center),
             step(theme::action!("page-next"), Key::NextPage, Message::Page(true)),
             Space::new().width(10),
             step(theme::action!("zoom-out"), Key::ZoomOut, Message::Zoom(preview::Message::ZoomOut)),
-            button(text(format!("{}%", doc.preview.zoom_percent())).size(13).width(Fill).align_x(Center))
+            button(text(format!("{}%", doc.preview.zoom_percent())).size(13).color(p.fg).width(Fill).align_x(Center))
                 .padding([2, 6])
                 .width(Length::Fixed(56.0))
                 .on_press(Message::Zoom(preview::Message::ZoomFit))
@@ -1087,7 +1096,7 @@ impl App {
             ..container::Style::default()
         });
         let pill = iced::widget::mouse_area(pill).on_enter(Message::OverControls(true)).on_exit(Message::OverControls(false));
-        container(theme::halo(pill, 8.0)).width(Fill).height(Fill).padding(12).align_x(Center).align_y(iced::alignment::Vertical::Bottom).into()
+        container(theme::halo(pill, 8.0, alpha)).width(Fill).height(Fill).padding(12).align_x(Center).align_y(iced::alignment::Vertical::Bottom).into()
     }
 
     fn status_bar(&self, p: &Palette) -> Element<'_, Message> {
