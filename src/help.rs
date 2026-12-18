@@ -81,7 +81,7 @@ fn cap<'a, M: 'a>(key: &str, p: Palette) -> Element<'a, M> {
     container(text(key.to_owned()).size(12).font(editor::FONT))
         .padding([2, 7])
         .style(move |_| container::Style {
-            background: Some(p.surface.into()),
+            background: Some(p.elevated.into()),
             border: iced::Border { color: p.border, width: 1.0, radius: 3.0.into() },
             ..container::Style::default()
         })

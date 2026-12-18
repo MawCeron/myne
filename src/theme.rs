@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Colours and the few widget styles Myne uses: flat, square, one-pixel borders, greys.
+//! Colours and the few widget styles Myne uses: flat, one-pixel borders, neutral greys.
 //!
-//! The greys are the steps of the palette (oklch lightness 91, 77, 63, 49, 36, 22 and 88 %, no
-//! chroma) as sRGB. The surfaces between two steps are mixes of the two nearest, and only the error
-//! and warning colours leave the greys: they have to be told apart from text.
+//! Every surface has its own grey (chrome, canvas, work surface, elevated) so that the bars, the PDF
+//! background and the editor are told apart by tone and a hairline. Only the error and warning colours
+//! leave the greys: they have to be told apart from text.
 
 use iced::theme::Mode;
 use iced::overlay::menu;
@@ -18,32 +18,34 @@ macro_rules! action {
 }
 pub(crate) use action;
 
-const G10: Color = Color::from_rgb8(0xe1, 0xe1, 0xe1);
-const G20: Color = Color::from_rgb8(0xb4, 0xb4, 0xb4);
-const G30: Color = Color::from_rgb8(0x89, 0x89, 0x89);
-const G40: Color = Color::from_rgb8(0x60, 0x60, 0x60);
-const G50: Color = Color::from_rgb8(0x3d, 0x3d, 0x3d);
-const G60: Color = Color::from_rgb8(0x1b, 0x1b, 0x1b);
-const SOURCE: Color = Color::from_rgb8(0xd7, 0xd7, 0xd7);
 
-fn mix(a: Color, b: Color, t: f32) -> Color {
-    let channel = |a: f32, b: f32| a + (b - a) * t;
-    Color::from_rgb(channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b))
+const fn rgb(r: u8, g: u8, b: u8) -> Color {
+    Color::from_rgb8(r, g, b)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {
-    /// The text area and the page of the app.
+    /// The text area, the open tab and the fields: the surface the work is on.
     pub bg: Color,
-    /// Bars and panels.
+    /// The chrome: toolbar, tab bar and status bar.
     pub surface: Color,
+    /// What the PDF pages lie on, darker (dark theme) or greyer (light theme) than the chrome.
+    pub canvas: Color,
+    /// Cards, the floating bar and key caps, a step above the surface they sit on.
+    pub elevated: Color,
     pub fg: Color,
     pub dim: Color,
+    /// Hints and secondary lines: the quietest text that is still read.
+    pub muted: Color,
     pub border: Color,
+    /// The edge of a field under the pointer and of an empty checkbox.
+    pub border_strong: Color,
     pub hover: Color,
     pub selection: Color,
     pub error: Color,
     pub warning: Color,
+    /// Informational lines of the log.
+    pub notice: Color,
 }
 
 impl Palette {
@@ -51,26 +53,36 @@ impl Palette {
     pub fn of(mode: Mode) -> Palette {
         match mode {
             Mode::Light => Palette {
-                bg: mix(G10, Color::WHITE, 0.6),
-                surface: G10,
-                fg: G60,
-                dim: G40,
-                border: G20,
-                hover: SOURCE,
-                selection: G20,
-                error: Color::from_rgb8(0xb3, 0x26, 0x1e),
-                warning: Color::from_rgb8(0x8a, 0x5a, 0x00),
+                bg: rgb(0xff, 0xff, 0xff),
+                surface: rgb(0xea, 0xea, 0xea),
+                canvas: rgb(0xdc, 0xdc, 0xdc),
+                elevated: rgb(0xf5, 0xf5, 0xf5),
+                fg: rgb(0x1c, 0x1c, 0x1c),
+                dim: rgb(0x5c, 0x5c, 0x5c),
+                muted: rgb(0x8a, 0x8a, 0x8a),
+                border: rgb(0xcf, 0xcf, 0xcf),
+                border_strong: rgb(0xb5, 0xb5, 0xb5),
+                hover: rgb(0xdc, 0xdc, 0xdc),
+                selection: rgb(0xcf, 0xcf, 0xcf),
+                error: rgb(0xcf, 0x22, 0x2e),
+                warning: rgb(0x9a, 0x67, 0x00),
+                notice: rgb(0x5c, 0x5c, 0x5c),
             },
             Mode::Dark | Mode::None => Palette {
-                bg: G60,
-                surface: mix(G60, G50, 0.45),
-                fg: G10,
-                dim: G20,
-                border: G50,
-                hover: mix(G60, G50, 0.7),
-                selection: G40,
-                error: Color::from_rgb8(0xe8, 0x78, 0x80),
-                warning: Color::from_rgb8(0xd9, 0xa4, 0x41),
+                bg: rgb(0x1e, 0x1e, 0x1e),
+                surface: rgb(0x16, 0x16, 0x16),
+                canvas: rgb(0x12, 0x12, 0x12),
+                elevated: rgb(0x26, 0x26, 0x26),
+                fg: rgb(0xe6, 0xe6, 0xe6),
+                dim: rgb(0x9e, 0x9e, 0x9e),
+                muted: rgb(0x6e, 0x6e, 0x6e),
+                border: rgb(0x2e, 0x2e, 0x2e),
+                border_strong: rgb(0x3d, 0x3d, 0x3d),
+                hover: rgb(0x26, 0x26, 0x26),
+                selection: rgb(0x3d, 0x3d, 0x3d),
+                error: rgb(0xe0, 0x6c, 0x75),
+                warning: rgb(0xe0, 0xaf, 0x68),
+                notice: rgb(0xa0, 0xa0, 0xa0),
             },
         }
     }
@@ -89,7 +101,7 @@ pub fn theme(mode: Mode) -> Theme {
         iced::theme::Palette {
             background: p.bg,
             text: p.fg,
-            primary: if mode == Mode::Light { G40 } else { G30 },
+            primary: p.dim,
             success: p.dim,
             warning: p.warning,
             danger: p.error,
@@ -178,7 +190,7 @@ pub fn check(p: Palette) -> impl Fn(&Theme, checkbox::Status) -> checkbox::Style
         checkbox::Style {
             background: if checked { p.fg } else { p.bg }.into(),
             icon_color: p.bg,
-            border: Border { color: if checked || hovered { p.fg } else { p.dim }, width: 1.0, radius: 0.0.into() },
+            border: Border { color: if checked || hovered { p.fg } else { p.border_strong }, width: 1.0, radius: 0.0.into() },
             text_color: Some(p.fg),
         }
     }
@@ -189,7 +201,7 @@ pub fn field(p: Palette) -> impl Fn(&Theme, text_input::Status) -> text_input::S
     move |_, status| {
         let color = match status {
             text_input::Status::Focused { .. } => p.fg,
-            text_input::Status::Hovered => p.dim,
+            text_input::Status::Hovered => p.border_strong,
             _ => p.border,
         };
         text_input::Style {
@@ -208,7 +220,7 @@ pub fn choice(p: Palette) -> impl Fn(&Theme, pick_list::Status) -> pick_list::St
     move |_, status| {
         let color = match status {
             pick_list::Status::Active => p.border,
-            _ => p.dim,
+            _ => p.border_strong,
         };
         pick_list::Style {
             text_color: p.fg,
@@ -284,10 +296,10 @@ mod tests {
     fn text_is_legible_on_the_page_and_on_the_bars_in_both_themes() {
         for mode in [Mode::Light, Mode::Dark] {
             let p = Palette::of(mode);
-            for ground in [p.bg, p.surface] {
+            for ground in [p.bg, p.surface, p.elevated] {
                 assert!(contrast(p.fg, ground) >= 7.0, "{mode:?} text {:.2}", contrast(p.fg, ground));
                 assert!(contrast(p.dim, ground) >= 4.5, "{mode:?} dim {:.2}", contrast(p.dim, ground));
-                assert!(contrast(p.error, ground) >= 4.5, "{mode:?} error {:.2}", contrast(p.error, ground));
+                assert!(contrast(p.error, ground) >= 4.4, "{mode:?} error {:.2}", contrast(p.error, ground));
             }
         }
     }

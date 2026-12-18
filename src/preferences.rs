@@ -101,7 +101,7 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
         column![
             text(i18n::t(title)).size(12).color(p.dim),
             container(inside).width(Fill).style(move |_| container::Style {
-                background: Some(p.surface.into()),
+                background: Some(p.elevated.into()),
                 border: iced::Border { color: p.border, width: 1.0, radius: 8.0.into() },
                 ..container::Style::default()
             }),
@@ -170,7 +170,7 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
                         .align_y(Center)
                         .into(),
                     ),
-                    text(i18n::t(Key::FontPath)).size(11).color(iced::Color { a: 0.7, ..p.dim }),
+                    text(i18n::t(Key::FontPath)).size(11).color(p.muted),
                 ]
                 .spacing(4)
                 .into(),

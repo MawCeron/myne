@@ -174,7 +174,7 @@ fn line<'a>(
     let tone = match severity {
         Severity::Error => p.error,
         Severity::Warning => p.warning,
-        Severity::Info => p.dim,
+        Severity::Info => p.notice,
     };
     let marker = match severity {
         Severity::Info => Space::new().width(16).into(),
@@ -182,7 +182,7 @@ fn line<'a>(
     };
     let mut body = column![text(message).size(13).color(tone)];
     if let Some(location) = location.filter(|l| !l.is_empty()) {
-        body = body.push(text(location).size(11).color(iced::Color { a: 0.75, ..p.dim }));
+        body = body.push(text(location).size(11).color(p.muted));
     }
     button(row![marker, body].spacing(8))
         .on_press_maybe(jump.map(Message::Jump))

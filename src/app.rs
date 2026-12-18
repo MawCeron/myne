@@ -1067,7 +1067,7 @@ impl App {
     fn viewer_controls(&self, p: &Palette, alpha: f32) -> Element<'_, Message> {
         // every colour of the bar scaled by `alpha`, so it comes in and goes out gradually
         let fade = |c: Color| Color { a: c.a * alpha, ..c };
-        let p = Palette { fg: fade(p.fg), dim: fade(p.dim), bg: fade(p.bg), border: fade(p.border), hover: fade(p.hover), ..*p };
+        let p = Palette { fg: fade(p.fg), dim: fade(p.dim), bg: fade(p.elevated), border: fade(p.border), hover: fade(p.hover), ..*p };
         let doc = self.doc();
         let step = |icon: &'static [u8], label: Key, message: Message| {
             theme::icon_tipped(p, icon, i18n::t(label), Some(message), 6.0, iced::widget::tooltip::Position::Top)

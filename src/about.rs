@@ -66,7 +66,7 @@ pub fn view<'a, M: Clone + 'a>(p: &Palette, back: M, open: fn(&'static str) -> M
     .spacing(14)
     .align_x(Center);
     let card = container(card).padding([24, 24]).max_width(520).style(move |_| container::Style {
-        background: Some(p.surface.into()),
+        background: Some(p.elevated.into()),
         border: iced::Border { color: p.border, width: 1.0, radius: 10.0.into() },
         ..container::Style::default()
     });

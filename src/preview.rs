@@ -294,7 +294,7 @@ impl Preview {
             );
         }
         container(body.push(area))
-            .style(move |_| container::Style { background: Some(p.surface.into()), ..Default::default() })
+            .style(move |_| container::Style { background: Some(p.canvas.into()), ..Default::default() })
             .into()
     }
 
