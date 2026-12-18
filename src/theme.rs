@@ -190,7 +190,7 @@ pub fn check(p: Palette) -> impl Fn(&Theme, checkbox::Status) -> checkbox::Style
         checkbox::Style {
             background: if checked { p.fg } else { p.bg }.into(),
             icon_color: p.bg,
-            border: Border { color: if checked || hovered { p.fg } else { p.border_strong }, width: 1.0, radius: 0.0.into() },
+            border: Border { color: if checked || hovered { p.fg } else { p.border_strong }, width: 1.0, radius: 4.0.into() },
             text_color: Some(p.fg),
         }
     }
@@ -206,7 +206,7 @@ pub fn field(p: Palette) -> impl Fn(&Theme, text_input::Status) -> text_input::S
         };
         text_input::Style {
             background: p.bg.into(),
-            border: Border { color, width: 1.0, radius: 0.0.into() },
+            border: Border { color, width: 1.0, radius: 6.0.into() },
             icon: p.dim,
             placeholder: p.dim,
             value: p.fg,
@@ -227,7 +227,7 @@ pub fn choice(p: Palette) -> impl Fn(&Theme, pick_list::Status) -> pick_list::St
             placeholder_color: p.dim,
             handle_color: p.dim,
             background: p.bg.into(),
-            border: Border { color, width: 1.0, radius: 0.0.into() },
+            border: Border { color, width: 1.0, radius: 6.0.into() },
         }
     }
 }
@@ -236,7 +236,7 @@ pub fn choice(p: Palette) -> impl Fn(&Theme, pick_list::Status) -> pick_list::St
 pub fn choices(p: Palette) -> impl Fn(&Theme) -> menu::Style {
     move |_| menu::Style {
         background: p.bg.into(),
-        border: p.edge(),
+        border: Border { radius: 6.0.into(), ..p.edge() },
         text_color: p.fg,
         selected_text_color: p.fg,
         selected_background: p.hover.into(),
