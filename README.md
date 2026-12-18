@@ -11,7 +11,10 @@ left and the compiled PDF on the right, and it updates when you save.
 [![Rust](https://img.shields.io/badge/Rust-1.92+-000000?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![iced](https://img.shields.io/badge/iced-0.14-4A86CF?style=for-the-badge)](https://iced.rs)
 
-<img src="data/screenshots/main-window.png" alt="Myne with a mom document in the editor on the left and its compiled PDF on the right" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="data/screenshots/main-window-light.png">
+  <img src="data/screenshots/main-window.png" alt="Myne with a mom document in the editor on the left and its compiled PDF on the right" width="100%">
+</picture>
 
 </div>
 
