@@ -104,6 +104,7 @@ pub enum Key {
     Developer,
     License,
     Website,
+    MomDocs,
     ReportIssue,
     SectionFiles,
     SectionEditing,
@@ -160,7 +161,7 @@ pub enum Key {
 }
 
 #[cfg(test)]
-const ALL_KEYS: &[Key] = &[Key::Untitled, Key::New, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::AboutMyne, Key::AboutText, Key::Version, Key::Developer, Key::License, Key::Website, Key::ReportIssue, Key::SectionFiles, Key::SectionEditing, Key::SectionSearch, Key::SectionOutput, Key::SectionApp, Key::Undo, Key::Redo, Key::SelectAll, Key::Copy, Key::Cut, Key::Paste, Key::MoveByWord, Key::DeleteWord, Key::DocumentEnds, Key::PressToCompile, Key::SaveAs, Key::CloseTab, Key::NextTab, Key::PreviousTab, Key::Find, Key::FindNext, Key::FindPrevious, Key::GoToLine, Key::ZoomIn, Key::ZoomOut, Key::ZoomFit, Key::Quit, Key::Shortcuts, Key::Line, Key::NoMatches, Key::Cancel, Key::Discard, Key::Close, Key::SaveChangesTitle, Key::SaveChangesBody, Key::CouldNotOpenTitle, Key::CouldNotSaveTitle, Key::PlainText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
+const ALL_KEYS: &[Key] = &[Key::Untitled, Key::New, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::AboutMyne, Key::AboutText, Key::Version, Key::Developer, Key::License, Key::Website, Key::MomDocs, Key::ReportIssue, Key::SectionFiles, Key::SectionEditing, Key::SectionSearch, Key::SectionOutput, Key::SectionApp, Key::Undo, Key::Redo, Key::SelectAll, Key::Copy, Key::Cut, Key::Paste, Key::MoveByWord, Key::DeleteWord, Key::DocumentEnds, Key::PressToCompile, Key::SaveAs, Key::CloseTab, Key::NextTab, Key::PreviousTab, Key::Find, Key::FindNext, Key::FindPrevious, Key::GoToLine, Key::ZoomIn, Key::ZoomOut, Key::ZoomFit, Key::Quit, Key::Shortcuts, Key::Line, Key::NoMatches, Key::Cancel, Key::Discard, Key::Close, Key::SaveChangesTitle, Key::SaveChangesBody, Key::CouldNotOpenTitle, Key::CouldNotSaveTitle, Key::PlainText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
 
 pub fn text(lang: Lang, key: Key) -> &'static str {
     match (key, lang) {
@@ -320,6 +321,8 @@ pub fn text(lang: Lang, key: Key) -> &'static str {
         (Key::License, Lang::Es) => "Licencia",
         (Key::Website, Lang::En) => "Website",
         (Key::Website, Lang::Es) => "Sitio web",
+        (Key::MomDocs, Lang::En) => "mom documentation",
+        (Key::MomDocs, Lang::Es) => "Documentación de mom",
         (Key::ReportIssue, Lang::En) => "Report an issue",
         (Key::ReportIssue, Lang::Es) => "Reportar un problema",
         (Key::PlainText, Lang::En) => "Plain text",

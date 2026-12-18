@@ -8,6 +8,8 @@ use crate::i18n::{self, Key};
 use crate::theme::{self, Palette};
 
 pub const WEBSITE: &str = "https://github.com/MawCeron/myne";
+/// The manual of the mom macros, the help for what is typed in the editor.
+pub const MOM_DOCS: &str = "https://www.schaffter.ca/mom/";
 pub const ISSUES: &str = "https://github.com/MawCeron/myne/issues";
 
 /// The screen. `back` leaves it; `open` is what a link says, with its address.
@@ -46,7 +48,7 @@ pub fn view<'a, M: Clone + 'a>(p: &Palette, back: M, open: fn(&'static str) -> M
         ]
         .spacing(8),
         theme::rule(p),
-        row![link(Key::Website, WEBSITE), link(Key::ReportIssue, ISSUES)].spacing(8),
+        row![link(Key::MomDocs, MOM_DOCS), link(Key::Website, WEBSITE), link(Key::ReportIssue, ISSUES)].spacing(8),
         text("© 2026 Calmécac.dev").size(12).color(p.dim),
     ]
     .spacing(16)
