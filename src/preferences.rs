@@ -72,9 +72,6 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
     let languages: Vec<Choice> =
         std::iter::once(Choice(None)).chain(Lang::ALL.into_iter().map(|l| Choice(Some(l)))).collect();
     let selected = Choice(Lang::from_code(&config.language));
-    let check = |on: bool, key: Key, message: fn(bool) -> Message| {
-        checkbox(on).label(i18n::t(key)).size(16).text_size(13).on_toggle(message).style(theme::check(p))
-    };
     let top = container(
         iced::widget::row![
             theme::icon(p, theme::action!("back"), i18n::t(Key::Back), Some(Message::Back)),
@@ -92,96 +89,101 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
     .center_y(32)
     .width(Fill)
     .style(theme::bar(p));
-    let section = |title: Key, icon: &'static [u8], items: Vec<Element<'a, Message>>| {
-        let heading = iced::widget::row![theme::glyph(icon, p.dim), text(i18n::t(title)).size(12).color(p.dim)]
-            .spacing(8)
-            .align_y(Center);
-        // each section is a card: a surface a little off the page, with soft corners
-        container(column![heading, column(items).spacing(8)].spacing(12))
-            .padding([14, 16])
-            .width(Fill)
-            .style(move |_| container::Style {
+    // a group: its title, small and dim, over a box of rows told apart by thin lines
+    let group = |title: Key, rows: Vec<Element<'a, Message>>| {
+        let mut inside = column![];
+        for (at, row) in rows.into_iter().enumerate() {
+            if at > 0 {
+                inside = inside.push(theme::rule(p));
+            }
+            inside = inside.push(container(row).padding([9, 14]));
+        }
+        column![
+            text(i18n::t(title)).size(12).color(p.dim),
+            container(inside).width(Fill).style(move |_| container::Style {
                 background: Some(p.surface.into()),
                 border: iced::Border { color: p.border, width: 1.0, radius: 8.0.into() },
                 ..container::Style::default()
-            })
+            }),
+        ]
+        .spacing(6)
+    };
+    // one option: its name on the left, what sets it on the right
+    let entry = |label: Key, control: Element<'a, Message>| -> Element<'a, Message> {
+        row![text(i18n::t(label)).size(13), iced::widget::Space::new().width(Fill), control]
+            .align_y(Center)
+            .into()
+    };
+    let toggle = |on: bool, key: Key, message: fn(bool) -> Message| {
+        entry(key, checkbox(on).size(16).on_toggle(message).style(theme::check(p)).into())
+    };
+    let input = |hint: &'static str, value: &'a str, message: fn(String) -> Message| {
+        text_input(hint, value).size(13).padding([5, 8]).on_input(message).style(theme::field(p)).width(240)
     };
     let form = column![
-        section(
-            Key::Language,
-            theme::action!("language"),
-            vec![pick_list(languages, Some(selected), Message::Language)
-                .text_size(13)
-                .padding([5, 8])
-                .style(theme::choice(p))
-                .menu_style(theme::choices(p))
-                .into()],
-        ),
-        section(
-            Key::Appearance,
-            theme::action!("appearance"),
-            vec![pick_list(
-                [ThemeSetting::System, ThemeSetting::Light, ThemeSetting::Dark],
-                Some(config.theme),
-                Message::Theme,
-            )
-            .text_size(13)
-            .padding([5, 8])
-            .style(theme::choice(p))
-            .menu_style(theme::choices(p))
-            .into()],
-        ),
-        section(
-            Key::Editor,
-            theme::action!("editor"),
-            vec![check(config.wrap, Key::WrapLines, Message::Wrap).into()],
-        ),
-        section(
-            Key::CompileCommand,
-            theme::action!("command"),
+        group(
+            Key::General,
             vec![
-                text_input("pdfmom", &config.command)
-                    .size(13)
+                entry(
+                    Key::Language,
+                    pick_list(languages, Some(selected), Message::Language)
+                        .text_size(13)
+                        .padding([5, 8])
+                        .style(theme::choice(p))
+                        .menu_style(theme::choices(p))
+                        .into(),
+                ),
+                entry(
+                    Key::Appearance,
+                    pick_list(
+                        [ThemeSetting::System, ThemeSetting::Light, ThemeSetting::Dark],
+                        Some(config.theme),
+                        Message::Theme,
+                    )
+                    .text_size(13)
                     .padding([5, 8])
-                    .on_input(Message::Command)
-                    .style(theme::field(p))
+                    .style(theme::choice(p))
+                    .menu_style(theme::choices(p))
                     .into(),
+                ),
+            ],
+        ),
+        group(
+            Key::EditorAndCompilation,
+            vec![
+                toggle(config.wrap, Key::WrapLines, Message::Wrap),
+                entry(Key::CompileCommand, input("pdfmom", &config.command, Message::Command).into()),
                 column![
-                    row![
-                        text_input("/path/to/fonts", &config.font_path)
-                            .size(13)
-                            .padding([5, 8])
-                            .on_input(Message::FontPath)
-                            .style(theme::field(p)),
-                        theme::icon(p, theme::action!("open"), i18n::t(Key::ChooseFolder), Some(Message::BrowseFonts)),
-                    ]
-                    .spacing(4)
-                    .align_y(Center),
-                    text(i18n::t(Key::FontPath)).size(11).color(iced::Color { a: 0.75, ..p.dim }),
+                    entry(
+                        Key::FontFolders,
+                        row![
+                            input("/path/to/fonts", &config.font_path, Message::FontPath),
+                            theme::icon(p, theme::action!("open"), i18n::t(Key::ChooseFolder), Some(Message::BrowseFonts)),
+                        ]
+                        .spacing(4)
+                        .align_y(Center)
+                        .into(),
+                    ),
+                    text(i18n::t(Key::FontPath)).size(11).color(iced::Color { a: 0.7, ..p.dim }),
                 ]
                 .spacing(4)
                 .into(),
-                check(config.compile_on_save, Key::CompileOnSave, Message::CompileOnSave).into(),
+                toggle(config.compile_on_save, Key::CompileOnSave, Message::CompileOnSave),
             ],
         ),
-        section(
-            Key::Preprocessors,
-            theme::action!("preprocessors"),
+        group(
+            Key::PreprocessorsAndLog,
             vec![
-                check(config.tbl, Key::Tables, Message::Tables).into(),
-                check(config.eqn, Key::Equations, Message::Equations).into(),
-                check(config.pic, Key::Diagrams, Message::Diagrams).into(),
-                check(config.refer, Key::Bibliography, Message::Bibliography).into(),
+                toggle(config.tbl, Key::Tables, Message::Tables),
+                toggle(config.eqn, Key::Equations, Message::Equations),
+                toggle(config.pic, Key::Diagrams, Message::Diagrams),
+                toggle(config.refer, Key::Bibliography, Message::Bibliography),
+                toggle(config.show_log_on_error, Key::ShowLogOnError, Message::ShowLogOnError),
             ],
-        ),
-        section(
-            Key::Log,
-            theme::action!("log"),
-            vec![check(config.show_log_on_error, Key::ShowLogOnError, Message::ShowLogOnError).into()],
         ),
     ]
-    .spacing(28)
-    .width(440);
+    .spacing(18)
+    .max_width(540);
     let form = match error {
         Some(error) => form.push(text(error).size(13).color(p.error)),
         None => form,
