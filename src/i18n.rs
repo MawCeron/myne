@@ -71,6 +71,10 @@ pub enum Key {
     Log,
     ClearLog,
     CopyLog,
+    Appearance,
+    ThemeSystem,
+    ThemeLight,
+    ThemeDark,
     Editor,
     WrapLines,
     PreviousPage,
@@ -168,7 +172,7 @@ pub enum Key {
 }
 
 #[cfg(test)]
-const ALL_KEYS: &[Key] = &[Key::Untitled, Key::New, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::CopyLog, Key::Editor, Key::WrapLines, Key::PreviousPage, Key::NextPage, Key::LogCopied, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::FontPath, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::AboutMyne, Key::AboutText, Key::Version, Key::Developer, Key::License, Key::Website, Key::MomDocs, Key::ReportIssue, Key::SectionFiles, Key::SectionEditing, Key::SectionSearch, Key::SectionOutput, Key::SectionApp, Key::Undo, Key::Redo, Key::SelectAll, Key::Copy, Key::Cut, Key::Paste, Key::MoveByWord, Key::DeleteWord, Key::DocumentEnds, Key::PressToCompile, Key::SaveAs, Key::CloseTab, Key::NextTab, Key::PreviousTab, Key::Find, Key::FindNext, Key::FindPrevious, Key::GoToLine, Key::ZoomIn, Key::ZoomOut, Key::ZoomFit, Key::Quit, Key::Shortcuts, Key::Line, Key::NoMatches, Key::Cancel, Key::Discard, Key::Close, Key::SaveChangesTitle, Key::SaveChangesBody, Key::CouldNotOpenTitle, Key::CouldNotSaveTitle, Key::PlainText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
+const ALL_KEYS: &[Key] = &[Key::Untitled, Key::New, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::CopyLog, Key::Appearance, Key::ThemeSystem, Key::ThemeLight, Key::ThemeDark, Key::Editor, Key::WrapLines, Key::PreviousPage, Key::NextPage, Key::LogCopied, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::FontPath, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::AboutMyne, Key::AboutText, Key::Version, Key::Developer, Key::License, Key::Website, Key::MomDocs, Key::ReportIssue, Key::SectionFiles, Key::SectionEditing, Key::SectionSearch, Key::SectionOutput, Key::SectionApp, Key::Undo, Key::Redo, Key::SelectAll, Key::Copy, Key::Cut, Key::Paste, Key::MoveByWord, Key::DeleteWord, Key::DocumentEnds, Key::PressToCompile, Key::SaveAs, Key::CloseTab, Key::NextTab, Key::PreviousTab, Key::Find, Key::FindNext, Key::FindPrevious, Key::GoToLine, Key::ZoomIn, Key::ZoomOut, Key::ZoomFit, Key::Quit, Key::Shortcuts, Key::Line, Key::NoMatches, Key::Cancel, Key::Discard, Key::Close, Key::SaveChangesTitle, Key::SaveChangesBody, Key::CouldNotOpenTitle, Key::CouldNotSaveTitle, Key::PlainText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
 
 pub fn text(lang: Lang, key: Key) -> &'static str {
     match (key, lang) {
@@ -187,6 +191,14 @@ pub fn text(lang: Lang, key: Key) -> &'static str {
         (Key::ClearLog, Lang::En) => "Clear",
         (Key::CopyLog, Lang::En) => "Copy the log",
         (Key::CopyLog, Lang::Es) => "Copiar el log",
+        (Key::Appearance, Lang::En) => "Appearance",
+        (Key::Appearance, Lang::Es) => "Apariencia",
+        (Key::ThemeSystem, Lang::En) => "Same as the system",
+        (Key::ThemeSystem, Lang::Es) => "Igual que el sistema",
+        (Key::ThemeLight, Lang::En) => "Light",
+        (Key::ThemeLight, Lang::Es) => "Claro",
+        (Key::ThemeDark, Lang::En) => "Dark",
+        (Key::ThemeDark, Lang::Es) => "Oscuro",
         (Key::Editor, Lang::En) => "Editor",
         (Key::Editor, Lang::Es) => "Editor",
         (Key::WrapLines, Lang::En) => "Wrap long lines",

@@ -10,6 +10,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::compiler::CompileOptions;
 
+/// Which colours the window uses.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeSetting {
+    /// The ones the system asks for, as they change.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -24,6 +35,7 @@ pub struct Config {
     pub show_log_on_error: bool,
     /// Long lines wrap at the edge of the editor instead of running past it.
     pub wrap: bool,
+    pub theme: ThemeSetting,
     /// Interface language code, such as `es`; empty follows the system.
     pub language: String,
 }
@@ -40,6 +52,7 @@ impl Default for Config {
             refer: false,
             show_log_on_error: true,
             wrap: true,
+            theme: ThemeSetting::System,
             language: String::new(),
         }
     }

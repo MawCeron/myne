@@ -14,7 +14,7 @@ use crate::blocking;
 use crate::code_view::document::Position;
 use crate::code_view;
 use crate::compiler;
-use crate::config::Config;
+use crate::config::{Config, ThemeSetting};
 use crate::doc::{Doc, Event};
 use crate::editor;
 use crate::help;
@@ -251,8 +251,17 @@ impl App {
         }
     }
 
+    /// The colours in use: the chosen ones, or what the system asks for.
+    fn mode(&self) -> Mode {
+        match self.config.theme {
+            ThemeSetting::System => self.mode,
+            ThemeSetting::Light => Mode::Light,
+            ThemeSetting::Dark => Mode::Dark,
+        }
+    }
+
     pub fn theme(&self) -> iced::Theme {
-        theme::theme(self.mode)
+        theme::theme(self.mode())
     }
 
     pub fn subscription(&self) -> Subscription<Message> {
@@ -725,7 +734,7 @@ impl App {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        let p = Palette::of(self.mode);
+        let p = Palette::of(self.mode());
         let base: Element<'_, Message> = match self.screen {
             Screen::Preferences => {
                 let doc = self.doc();

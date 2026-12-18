@@ -4,7 +4,7 @@
 use iced::widget::{checkbox, column, container, pick_list, text, text_input};
 use iced::{Center, Element, Fill};
 
-use crate::config::Config;
+use crate::config::{Config, ThemeSetting};
 use crate::i18n::{self, Key, Lang};
 use crate::theme::{self, Palette};
 
@@ -15,6 +15,16 @@ pub struct Choice(pub Option<Lang>);
 impl std::fmt::Display for Choice {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.0.map_or(i18n::t(Key::SystemLanguage), Lang::name))
+    }
+}
+
+impl std::fmt::Display for ThemeSetting {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(i18n::t(match self {
+            ThemeSetting::System => Key::ThemeSystem,
+            ThemeSetting::Light => Key::ThemeLight,
+            ThemeSetting::Dark => Key::ThemeDark,
+        }))
     }
 }
 
@@ -29,6 +39,7 @@ pub enum Message {
     Bibliography(bool),
     ShowLogOnError(bool),
     Wrap(bool),
+    Theme(ThemeSetting),
     Language(Choice),
     Back,
     /// Open the About screen.
@@ -47,6 +58,7 @@ pub fn apply(config: &mut Config, message: Message) {
         Message::Bibliography(v) => config.refer = v,
         Message::ShowLogOnError(v) => config.show_log_on_error = v,
         Message::Wrap(v) => config.wrap = v,
+        Message::Theme(v) => config.theme = v,
         Message::Language(choice) => config.language = choice.0.map_or_else(String::new, |l| l.code().into()),
         Message::Back | Message::About => {}
     }
@@ -94,6 +106,20 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
                 .style(theme::choice(p))
                 .menu_style(theme::choices(p))
                 .into()],
+        ),
+        section(
+            Key::Appearance,
+            theme::action!("appearance"),
+            vec![pick_list(
+                [ThemeSetting::System, ThemeSetting::Light, ThemeSetting::Dark],
+                Some(config.theme),
+                Message::Theme,
+            )
+            .text_size(13)
+            .padding([5, 8])
+            .style(theme::choice(p))
+            .menu_style(theme::choices(p))
+            .into()],
         ),
         section(
             Key::Editor,
@@ -156,6 +182,10 @@ mod tests {
         assert!(config.wrap);
         apply(&mut config, Message::Wrap(false));
         assert!(!config.wrap);
+        assert_eq!(config.theme, ThemeSetting::System);
+        apply(&mut config, Message::Theme(ThemeSetting::Light));
+        assert_eq!(config.theme, ThemeSetting::Light);
+        apply(&mut config, Message::Theme(ThemeSetting::System));
         apply(&mut config, Message::Command("pdfmom -wall".into()));
         apply(&mut config, Message::Language(Choice(Some(Lang::Es))));
         assert!(config.tbl && !config.eqn);
