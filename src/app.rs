@@ -193,6 +193,8 @@ pub enum Message {
     Quit,
     Ask(Answer),
     ShowHelp,
+    /// Put this text on the clipboard.
+    CopyText(String),
     /// The pointer went onto or off the page and zoom bar.
     OverControls(bool),
     /// Time to see if the bar can come back.
@@ -478,6 +480,7 @@ impl App {
                 }
             }
             Message::Preview(_, preview::Message::Moved) => self.controls_hidden_at = None,
+            Message::CopyText(text) => return iced::clipboard::write(text),
             Message::OverControls(over) => {
                 self.over_controls = over;
                 if over {
@@ -823,7 +826,7 @@ impl App {
                 preferences::view(&self.config, &p, doc.status_error.then_some(doc.status.as_str())).map(Message::Preferences)
             }
             Screen::Help => help::view(&p, Message::Escape),
-            Screen::About => about::view(&p, Message::Escape, Message::OpenUrl),
+            Screen::About => about::view(&p, Message::Escape, Message::OpenUrl, Message::CopyText(format!("{}", env!("CARGO_PKG_VERSION")))),
             Screen::Document => column![self.document_view(&p), self.status_bar(&p)].into(),
         };
         match &self.modal {

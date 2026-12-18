@@ -75,7 +75,6 @@ pub enum Key {
     ThemeSystem,
     ThemeLight,
     ThemeDark,
-    Editor,
     WrapLines,
     PreviousPage,
     NextPage,
@@ -88,7 +87,6 @@ pub enum Key {
     CompileCommand,
     FontPath,
     ChooseFolder,
-    Preprocessors,
     Tables,
     Equations,
     Diagrams,
@@ -114,7 +112,10 @@ pub enum Key {
     AboutText,
     Version,
     Developer,
-    License,
+    General,
+    EditorAndCompilation,
+    PreprocessorsAndLog,
+    FontFolders,
     Website,
     MomDocs,
     ReportIssue,
@@ -173,7 +174,7 @@ pub enum Key {
 }
 
 #[cfg(test)]
-const ALL_KEYS: &[Key] = &[Key::Untitled, Key::New, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::CopyLog, Key::Appearance, Key::ThemeSystem, Key::ThemeLight, Key::ThemeDark, Key::Editor, Key::WrapLines, Key::PreviousPage, Key::NextPage, Key::LogCopied, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::FontPath, Key::ChooseFolder, Key::Preprocessors, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::AboutMyne, Key::AboutText, Key::Version, Key::Developer, Key::License, Key::Website, Key::MomDocs, Key::ReportIssue, Key::SectionFiles, Key::SectionEditing, Key::SectionSearch, Key::SectionOutput, Key::SectionApp, Key::Undo, Key::Redo, Key::SelectAll, Key::Copy, Key::Cut, Key::Paste, Key::MoveByWord, Key::DeleteWord, Key::DocumentEnds, Key::PressToCompile, Key::SaveAs, Key::CloseTab, Key::NextTab, Key::PreviousTab, Key::Find, Key::FindNext, Key::FindPrevious, Key::GoToLine, Key::ZoomIn, Key::ZoomOut, Key::ZoomFit, Key::Quit, Key::Shortcuts, Key::Line, Key::NoMatches, Key::Cancel, Key::Discard, Key::Close, Key::SaveChangesTitle, Key::SaveChangesBody, Key::CouldNotOpenTitle, Key::CouldNotSaveTitle, Key::PlainText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
+const ALL_KEYS: &[Key] = &[Key::Untitled, Key::New, Key::Open, Key::Save, Key::Compile, Key::Log, Key::ClearLog, Key::CopyLog, Key::Appearance, Key::ThemeSystem, Key::ThemeLight, Key::ThemeDark, Key::WrapLines, Key::PreviousPage, Key::NextPage, Key::LogCopied, Key::Preferences, Key::Back, Key::Language, Key::SystemLanguage, Key::CompileOnSave, Key::CompileCommand, Key::FontPath, Key::ChooseFolder, Key::Tables, Key::Equations, Key::Diagrams, Key::Bibliography, Key::ShowLogOnError, Key::Compiling, Key::Cancelled, Key::CompiledIn, Key::Counts, Key::FailedKept, Key::NoPdf, Key::ExitCode, Key::Signal, Key::CompilerNotFound, Key::LineIn, Key::OneError, Key::Errors, Key::OneWarning, Key::Warnings, Key::CouldNotRead, Key::NotText, Key::AboutMyne, Key::AboutText, Key::Version, Key::Developer, Key::General, Key::EditorAndCompilation, Key::PreprocessorsAndLog, Key::FontFolders, Key::Website, Key::MomDocs, Key::ReportIssue, Key::SectionFiles, Key::SectionEditing, Key::SectionSearch, Key::SectionOutput, Key::SectionApp, Key::Undo, Key::Redo, Key::SelectAll, Key::Copy, Key::Cut, Key::Paste, Key::MoveByWord, Key::DeleteWord, Key::DocumentEnds, Key::PressToCompile, Key::SaveAs, Key::CloseTab, Key::NextTab, Key::PreviousTab, Key::Find, Key::FindNext, Key::FindPrevious, Key::GoToLine, Key::ZoomIn, Key::ZoomOut, Key::ZoomFit, Key::Quit, Key::Shortcuts, Key::Line, Key::NoMatches, Key::Cancel, Key::Discard, Key::Close, Key::SaveChangesTitle, Key::SaveChangesBody, Key::CouldNotOpenTitle, Key::CouldNotSaveTitle, Key::PlainText, Key::AllFiles, Key::CouldNotWrite, Key::PrefsNotSaved, Key::ConfigInvalid, Key::ConfigRead, Key::ConfigCreate, Key::ConfigSerialize, Key::ConfigWrite, Key::EmptyCommand, Key::InvalidCommand, Key::InvalidSource, Key::SpawnFailed, Key::WaitFailed, Key::PutPdf];
 
 pub fn text(lang: Lang, key: Key) -> &'static str {
     match (key, lang) {
@@ -200,8 +201,6 @@ pub fn text(lang: Lang, key: Key) -> &'static str {
         (Key::ThemeLight, Lang::Es) => "Claro",
         (Key::ThemeDark, Lang::En) => "Dark",
         (Key::ThemeDark, Lang::Es) => "Oscuro",
-        (Key::Editor, Lang::En) => "Editor",
-        (Key::Editor, Lang::Es) => "Editor",
         (Key::WrapLines, Lang::En) => "Wrap long lines",
         (Key::WrapLines, Lang::Es) => "Ajustar las líneas largas",
         (Key::PreviousPage, Lang::En) => "Previous page",
@@ -227,8 +226,6 @@ pub fn text(lang: Lang, key: Key) -> &'static str {
         (Key::ChooseFolder, Lang::En) => "Choose a folder",
         (Key::ChooseFolder, Lang::Es) => "Elegir una carpeta",
         (Key::FontPath, Lang::Es) => "Más carpetas de fuentes para groff (GROFF_FONT_PATH); una carpeta fonts junto al documento se encuentra sola",
-        (Key::Preprocessors, Lang::En) => "Preprocessors",
-        (Key::Preprocessors, Lang::Es) => "Preprocesadores",
         (Key::Tables, Lang::En) => "Tables (tbl, option -t)",
         (Key::Tables, Lang::Es) => "Tablas (tbl, opción -t)",
         (Key::Equations, Lang::En) => "Equations (eqn, option -e)",
@@ -351,10 +348,16 @@ pub fn text(lang: Lang, key: Key) -> &'static str {
         (Key::AboutText, Lang::Es) => "Un editor de documentos groff escritos con las macros mom, con vista previa del PDF en vivo.",
         (Key::Version, Lang::En) => "Version",
         (Key::Version, Lang::Es) => "Versión",
+        (Key::General, Lang::En) => "General",
+        (Key::General, Lang::Es) => "General",
+        (Key::EditorAndCompilation, Lang::En) => "Editor and compilation",
+        (Key::EditorAndCompilation, Lang::Es) => "Editor y compilación",
+        (Key::PreprocessorsAndLog, Lang::En) => "Preprocessors and log",
+        (Key::PreprocessorsAndLog, Lang::Es) => "Preprocesadores y registro",
+        (Key::FontFolders, Lang::En) => "Extra font folders",
+        (Key::FontFolders, Lang::Es) => "Carpetas de fuentes extra",
         (Key::Developer, Lang::En) => "Developed by",
-        (Key::Developer, Lang::Es) => "Desarrollo",
-        (Key::License, Lang::En) => "License",
-        (Key::License, Lang::Es) => "Licencia",
+        (Key::Developer, Lang::Es) => "Desarrollado por",
         (Key::Website, Lang::En) => "Website",
         (Key::Website, Lang::Es) => "Sitio web",
         (Key::MomDocs, Lang::En) => "mom documentation",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The About screen: what Myne is, who made it, and where to find it.
 
-use iced::widget::{button, column, container, row, svg, text};
+use iced::widget::{button, column, container, row, scrollable, svg, text};
 use iced::{Center, Element, Fill};
 
 use crate::i18n::{self, Key};
@@ -12,8 +12,9 @@ pub const WEBSITE: &str = "https://github.com/MawCeron/myne";
 pub const MOM_DOCS: &str = "https://www.schaffter.ca/mom/";
 pub const ISSUES: &str = "https://github.com/MawCeron/myne/issues";
 
-/// The screen. `back` leaves it; `open` is what a link says, with its address.
-pub fn view<'a, M: Clone + 'a>(p: &Palette, back: M, open: fn(&'static str) -> M) -> Element<'a, M> {
+/// The screen. `back` leaves it; `open` is what a link says, with its address; `copy` puts the version
+/// on the clipboard.
+pub fn view<'a, M: Clone + 'a>(p: &Palette, back: M, open: fn(&'static str) -> M, copy: M) -> Element<'a, M> {
     let p = *p;
     let top = container(
         row![theme::icon(p, theme::action!("back"), i18n::t(Key::Back), Some(back)), text(i18n::t(Key::AboutMyne)).size(13)]
@@ -28,31 +29,51 @@ pub fn view<'a, M: Clone + 'a>(p: &Palette, back: M, open: fn(&'static str) -> M
         env!("CARGO_MANIFEST_DIR"),
         "/data/icons/hicolor/scalable/apps/dev.calmecac.Myne.svg"
     ))))
-    .width(96)
-    .height(96);
-    let link = |key: Key, address: &'static str| {
-        button(text(i18n::t(key)).size(13)).padding([4, 12]).on_press(open(address)).style(theme::link(p))
+    .width(72)
+    .height(72);
+    // a compact button with a thin outline and a small icon before its words
+    let link = |icon: &'static [u8], key: Key, address: &'static str| {
+        button(row![theme::glyph(icon, p.fg), text(i18n::t(key)).size(13)].spacing(6).align_y(Center))
+            .padding([5, 10])
+            .on_press(open(address))
+            .style(move |_, status| button::Style {
+                background: matches!(status, button::Status::Hovered | button::Status::Pressed).then(|| p.hover.into()),
+                text_color: p.fg,
+                border: iced::Border { color: p.border, width: 1.0, radius: 6.0.into() },
+                ..button::Style::default()
+            })
     };
-    let fact = |key: Key, value: &'static str| {
-        row![text(i18n::t(key)).size(13).color(p.dim).width(110), text(value).size(13)].spacing(12)
-    };
-    let page = column![
+    let version = format!("{} {}", i18n::t(Key::Version), env!("CARGO_PKG_VERSION"));
+    let card = column![
         icon,
-        text("Myne").size(24),
-        text(format!("{} {}", i18n::t(Key::Version), env!("CARGO_PKG_VERSION"))).size(13).color(p.dim),
-        text(i18n::t(Key::AboutText)).size(13).align_x(Center).width(380),
-        theme::rule(p),
-        column![
-            fact(Key::Developer, "Mauricio Cerón Medina"),
-            fact(Key::License, "GPL-3.0-or-later"),
+        text("Myne").size(22),
+        text(i18n::t(Key::AboutText)).size(13).align_x(Center).color(p.dim),
+        row![
+            text(version).size(13).color(p.dim),
+            theme::icon_padded(p, theme::action!("copy"), i18n::t(Key::Copy), Some(copy), 6.0),
+        ]
+        .spacing(2)
+        .align_y(Center),
+        row![
+            link(theme::action!("docs"), Key::MomDocs, MOM_DOCS),
+            link(theme::action!("language"), Key::Website, WEBSITE),
+            link(theme::action!("issue"), Key::ReportIssue, ISSUES),
         ]
         .spacing(8),
         theme::rule(p),
-        row![link(Key::MomDocs, MOM_DOCS), link(Key::Website, WEBSITE), link(Key::ReportIssue, ISSUES)].spacing(8),
-        text("© 2026 Calmécac.dev").size(12).color(p.dim),
+        column![
+            text(format!("{} Mauricio Cerón Medina", i18n::t(Key::Developer))).size(12).color(p.dim),
+            text("© 2026 Calmécac.dev · GPL-3.0-or-later").size(12).color(p.dim),
+        ]
+        .spacing(2)
+        .align_x(Center),
     ]
-    .spacing(16)
-    .align_x(Center)
-    .width(380);
-    column![top, container(page).padding(32).center_x(Fill).height(Fill)].into()
+    .spacing(14)
+    .align_x(Center);
+    let card = container(card).padding([24, 24]).max_width(520).style(move |_| container::Style {
+        background: Some(p.surface.into()),
+        border: iced::Border { color: p.border, width: 1.0, radius: 10.0.into() },
+        ..container::Style::default()
+    });
+    column![top, container(scrollable(container(card).padding(32).center_x(Fill))).height(Fill).center_y(Fill)].into()
 }
