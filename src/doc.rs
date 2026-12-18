@@ -90,23 +90,34 @@ impl Doc {
         (at.line + 1, before.graphemes(true).count() + 1)
     }
 
-    /// Scrolls so the cursor is on screen, in both directions.
-    pub fn follow_cursor(&self) -> Task<Message> {
-        let (x, y, _width, height) = self.viewport;
-        // lines wrap, so sideways only matters to come back to the left edge
-        let x = (x != 0.0).then_some(0.0);
-        let y = editor::follow_target(self.editor.cursor_row(), y, height);
-        if x.is_none() && y.is_none() {
-            return Task::none();
+    /// The sideways scroll that keeps the cursor on screen: when lines wrap it only comes back to the left
+    /// edge; when they do not, it follows the cursor along its line.
+    fn follow_x(&self, wrap: bool) -> Option<f32> {
+        let (x, _y, width, _height) = self.viewport;
+        if wrap {
+            return (x != 0.0).then_some(0.0);
         }
-        iced::widget::operation::scroll_to(editor::scroll_id(), scrollable::AbsoluteOffset { x, y })
+        let at = self.editor.cursor();
+        let before = self.editor.document().line(at.line).map_or(0, |l| crate::code_view::width::columns(&l[..at.col]));
+        let left = crate::code_view::widget::text_left(true, self.editor.document().line_count(), editor::CHAR_WIDTH);
+        editor::follow_x(left + before as f32 * editor::CHAR_WIDTH, x, width)
+    }
+
+    /// Scrolls so the cursor is on screen, in both directions.
+    pub fn follow_cursor(&self, wrap: bool) -> Task<Message> {
+        let (_x, y, _width, height) = self.viewport;
+        let y = editor::follow_target(self.editor.cursor_row(), y, height);
+        self.scroll_to_cursor(self.follow_x(wrap), y)
     }
 
     /// Like `follow_cursor`, but a row that is out of sight goes to the middle of the view.
-    pub fn center_cursor(&self) -> Task<Message> {
-        let (x, y, _width, height) = self.viewport;
-        let x = (x != 0.0).then_some(0.0);
+    pub fn center_cursor(&self, wrap: bool) -> Task<Message> {
+        let (_x, y, _width, height) = self.viewport;
         let y = editor::center_target(self.editor.cursor_row(), y, height);
+        self.scroll_to_cursor(self.follow_x(wrap), y)
+    }
+
+    fn scroll_to_cursor(&self, x: Option<f32>, y: Option<f32>) -> Task<Message> {
         if x.is_none() && y.is_none() {
             return Task::none();
         }

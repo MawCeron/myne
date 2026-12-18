@@ -306,6 +306,7 @@ impl App {
                 if matches!(action, code_view::Action::Click { .. }) {
                     self.bar = Bar::Closed;
                 }
+                let wrap = self.config.wrap;
                 let doc = self.doc_mut();
                 let steps = doc.editor.undo_steps();
                 let restores = matches!(action, code_view::Action::Undo | code_view::Action::Redo);
@@ -313,7 +314,7 @@ impl App {
                 doc.editor.perform(action);
                 // undo and redo leave the text different from what was saved, unless they did nothing
                 doc.dirty |= restores && doc.editor.undo_steps() != steps;
-                return doc.follow_cursor();
+                return doc.follow_cursor(wrap);
             }
             Message::Scrolled { x, y, width, height } => self.doc_mut().viewport = (x, y, width, height),
             Message::ThemeChanged(mode) => self.mode = mode,
@@ -535,9 +536,10 @@ impl App {
                     if let Ok(line) = line.parse::<usize>() {
                         let last = self.doc().editor.document().line_count();
                         let at = Position::new(line.clamp(1, last.max(1)) - 1, 0);
+                        let wrap = self.config.wrap;
                         let doc = self.doc_mut();
                         doc.editor.perform(code_view::Action::Click { at, extend: false, upstream: false });
-                        return doc.center_cursor();
+                        return doc.center_cursor(wrap);
                     }
                 }
                 Bar::Closed => {}
@@ -579,6 +581,7 @@ impl App {
     /// `inclusive`: a match where the selection starts counts, so refining the query stays put.
     fn find_step(&mut self, forward: bool, inclusive: bool) -> Task<Message> {
         let Bar::Find(query) = &self.bar else { return Task::none() };
+        let wrap = self.config.wrap;
         let doc = &mut self.docs[self.active];
         let all = search::find_all(doc.editor.document(), query);
         let from = doc.editor.selection().map_or_else(|| doc.editor.cursor(), |(start, _)| start);
@@ -587,7 +590,7 @@ impl App {
         };
         doc.editor.perform(code_view::Action::Click { at: start, extend: false, upstream: false });
         doc.editor.perform(code_view::Action::Click { at: end, extend: true, upstream: false });
-        doc.follow_cursor()
+        doc.follow_cursor(wrap)
     }
 
     fn take_id(&mut self) -> u64 {
@@ -788,7 +791,7 @@ impl App {
         let id = doc.id;
         let panes = PaneGrid::new(&self.panes, |_, pane, _| {
             pane_grid::Content::new(match pane {
-                Pane::Editor => editor::view(&doc.editor, &p, true, true, self.bar == Bar::Closed && self.modal.is_none()),
+                Pane::Editor => editor::view(&doc.editor, &p, self.config.wrap, true, self.bar == Bar::Closed && self.modal.is_none()),
                 Pane::Preview => {
                     let view = doc.preview.view(&p, self.command_held).map(move |m| Message::Preview(id, m));
                     if doc.preview.page_count() > 0 {

@@ -22,6 +22,8 @@ pub struct Config {
     pub pic: bool,
     pub refer: bool,
     pub show_log_on_error: bool,
+    /// Long lines wrap at the edge of the editor instead of running past it.
+    pub wrap: bool,
     /// Interface language code, such as `es`; empty follows the system.
     pub language: String,
 }
@@ -37,6 +39,7 @@ impl Default for Config {
             pic: false,
             refer: false,
             show_log_on_error: true,
+            wrap: true,
             language: String::new(),
         }
     }

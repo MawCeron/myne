@@ -11,6 +11,8 @@ use crate::theme::Palette;
 
 pub const FONT_SIZE: f32 = 15.0;
 pub const LINE_HEIGHT: f32 = 21.0;
+/// The width of a column: Fira Code is 0.6 em wide.
+pub const CHAR_WIDTH: f32 = FONT_SIZE * 0.6;
 /// Space around the text, inside the scrolled area.
 pub const PAD: f32 = VIEW_PAD;
 const SCROLLBAR: f32 = 8.0;
@@ -28,6 +30,17 @@ pub fn follow_target(row: usize, top: f32, height: f32) -> Option<f32> {
         Some(row_top)
     } else if PAD + row_top + LINE_HEIGHT + PAD > top + height {
         Some(PAD + row_top + LINE_HEIGHT + PAD - height)
+    } else {
+        None
+    }
+}
+
+/// Where to scroll sideways so the cursor, `x` pixels into the content, stays visible.
+pub fn follow_x(x: f32, left: f32, width: f32) -> Option<f32> {
+    if x < left {
+        Some((x - PAD).max(0.0))
+    } else if x + CHAR_WIDTH + PAD > left + width {
+        Some(x + CHAR_WIDTH + PAD - width)
     } else {
         None
     }
@@ -145,5 +158,12 @@ mod tests {
         assert_eq!(row_middle - target, 200.0);
         // near the top, it cannot go above the start
         assert_eq!(center_target(5, 2000.0, 400.0), Some(0.0_f32.max(PAD + 5.0 * LINE_HEIGHT + LINE_HEIGHT / 2.0 - 200.0)));
+    }
+
+    #[test]
+    fn the_view_follows_the_cursor_sideways() {
+        assert_eq!(follow_x(100.0, 0.0, 400.0), None);
+        assert_eq!(follow_x(900.0, 0.0, 400.0), Some(900.0 + CHAR_WIDTH + PAD - 400.0));
+        assert_eq!(follow_x(50.0, 300.0, 400.0), Some(50.0 - PAD));
     }
 }
