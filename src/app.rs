@@ -978,10 +978,12 @@ impl App {
         Some(container(bar).padding(iced::Padding { left: 12.0, right: 6.0, ..iced::Padding::ZERO }).height(BAR_HEIGHT).center_y(BAR_HEIGHT).width(Fill).style(theme::bar(p)).into())
     }
 
-    /// One flat tab per document, and a `+` to start another.
+    /// One flat tab per document, and a `+` to start another. The open tab has a thin line on top and
+    /// the colour of the editor, so it runs into it; the others sit a little apart, over a hairline.
     fn tabs(&self, p: &Palette) -> Element<'_, Message> {
         let p = *p;
-        let mut bar = row![].align_y(Center);
+        let fill = flat;
+        let mut bar = row![];
         for (at, doc) in self.docs.iter().enumerate() {
             let on = at == self.active;
             let color = if on { p.fg } else { p.dim };
@@ -995,22 +997,29 @@ impl App {
                 button(text("×").size(14).color(color)).padding([0, 6]).on_press(Message::CloseTab(doc.id)).style(theme::link(p)),
             ]
             .align_y(Center);
-            bar = bar.push(
-                container(tab)
-                    .width(Length::Fixed(TAB_WIDTH))
-                    .height(TAB_HEIGHT)
-                    .center_y(TAB_HEIGHT)
-                    .clip(true)
-                    .style(move |_| container::Style {
-                        background: Some(if on { p.bg } else { p.surface }.into()),
-                        // the open tab has a firmer outline than the rest, to stand out from the bar
-                        border: iced::Border { color: if on { p.dim } else { p.border }, ..p.edge() },
-                        ..container::Style::default()
-                    }),
-            );
+            let body = column![
+                container(Space::new().height(2)).width(Fill).style(fill(if on { p.dim } else { iced::Color::TRANSPARENT })),
+                footed(tab.into(), if on { p.bg } else { p.border }, TAB_HEIGHT - 2.0),
+            ];
+            let body = container(body).width(Length::Fixed(TAB_WIDTH)).height(TAB_HEIGHT).clip(true).style(fill(if on { p.bg } else { p.surface }));
+            bar = bar.push(body);
+            bar = bar.push(container(Space::new().width(1)).height(TAB_HEIGHT).style(fill(p.border)));
         }
-        bar = bar.push(button(text("+").size(14)).padding([0, 8]).on_press(Message::NewTab).style(theme::link(p)));
-        container(bar).width(Fill).height(TAB_HEIGHT).style(theme::bar(p)).into()
+        // the + hugs the last tab: a small square button with a hairline and softened corners
+        let plus = button(text("+").size(14).width(Fill).align_x(Center))
+            .width(20)
+            .height(20)
+            .padding(0)
+            .on_press(Message::NewTab)
+            .style(move |_, status| button::Style {
+                background: matches!(status, button::Status::Hovered | button::Status::Pressed).then(|| p.hover.into()),
+                text_color: p.fg,
+                border: iced::Border { color: p.border, width: 1.0, radius: 3.0.into() },
+                ..button::Style::default()
+            });
+        bar = bar.push(container(footed(container(plus).padding([0, 6]).into(), p.border, TAB_HEIGHT)).height(TAB_HEIGHT));
+        bar = bar.push(container(footed(Space::new().into(), p.border, TAB_HEIGHT)).width(Fill).height(TAB_HEIGHT));
+        container(bar).width(Fill).height(TAB_HEIGHT).style(fill(p.surface)).into()
     }
 
     fn toolbar(&self, p: &Palette) -> Element<'_, Message> {
@@ -1129,6 +1138,20 @@ fn split_style(p: Palette) -> impl Fn(&iced::Theme) -> pane_grid::Style {
         picked_split: pane_grid::Line { color: p.dim, width: 2.0 },
         hovered_split: pane_grid::Line { color: p.dim, width: 2.0 },
     }
+}
+
+/// A plain block of colour.
+fn flat(color: iced::Color) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style { background: Some(color.into()), ..container::Style::default() }
+}
+
+/// `content` over a one-pixel line at its foot, in `foot`; together `height` tall.
+fn footed<'a>(content: Element<'a, Message>, foot: iced::Color, height: f32) -> Element<'a, Message> {
+    column![
+        container(content).height(Length::Fixed(height - 1.0)).center_y(height - 1.0),
+        container(Space::new().height(1)).width(Fill).style(flat(foot)),
+    ]
+    .into()
 }
 
 /// A pane grid on the colour of the borders: the one-pixel gap between its panes shows it as a divider.
