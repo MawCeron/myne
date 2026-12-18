@@ -255,15 +255,6 @@ impl Preview {
         // as wide as the view at least, so pages narrower than it sit in the middle
         let widest = self.sizes.iter().map(|&(w, _)| w).fold(0.0, f32::max) * pdf::PX_PER_POINT * self.zoom;
         let pages = container(pages).center_x((widest + 2.0 * GAP).max(self.view_width));
-        // Inside the scrollable, which hands the wheel to its content first: outside it, the scrollable
-        // takes the event as soon as it scrolls and the area never sees it. The area takes the wheel
-        // only while zooming, so it does not stop the ordinary scrolling.
-        let mut pages = iced::widget::mouse_area(pages);
-        if zooming {
-            pages = pages.on_scroll(|delta| match delta {
-                iced::mouse::ScrollDelta::Lines { y, .. } | iced::mouse::ScrollDelta::Pixels { y, .. } => Message::Wheel(y),
-            });
-        }
         let area = scrollable(pages)
             .id(scroll_id())
             .direction(scrollable::Direction::Both {
@@ -277,6 +268,16 @@ impl Preview {
             })
             .width(Fill)
             .height(Fill);
+        // A layer over the scrollable that takes the wheel only while zooming. The scrollable does not
+        // hand the wheel to what is inside it for a moment after it scrolled, so the layer goes over it,
+        // and always there so that the tree does not change when the key goes down or up.
+        let mut wheel = iced::widget::mouse_area(iced::widget::Space::new().width(Fill).height(Fill));
+        if zooming {
+            wheel = wheel.on_scroll(|delta| match delta {
+                iced::mouse::ScrollDelta::Lines { y, .. } | iced::mouse::ScrollDelta::Pixels { y, .. } => Message::Wheel(y),
+            });
+        }
+        let area = iced::widget::stack![area, wheel];
         let mut body = column![].width(Fill).height(Fill);
         if self.stale {
             body = body.push(
