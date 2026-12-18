@@ -177,6 +177,8 @@ pub enum Message {
     FindPrevious,
     /// Closes the bar, or leaves the preferences or the shortcuts.
     Escape,
+    /// Put the text and the preview back at these offsets, once the document is on screen again.
+    ScrollBack { x: f32, y: f32, preview_y: f32 },
     /// The mark that says the log was copied goes away.
     LogMarkGone(u64, u32),
     /// Quit, or the window's close button: asks about each document with unsaved changes first.
@@ -467,6 +469,18 @@ impl App {
                 let id = doc.id;
                 return doc.preview.update(message).map(move |m| Message::Preview(id, m));
             }
+            Message::ScrollBack { x, y, preview_y } => {
+                return Task::batch([
+                    iced::widget::operation::scroll_to(
+                        editor::scroll_id(),
+                        scrollable::AbsoluteOffset { x: Some(x), y: Some(y) },
+                    ),
+                    iced::widget::operation::scroll_to(
+                        preview::scroll_id(),
+                        scrollable::AbsoluteOffset { x: Some(0.0), y: Some(preview_y) },
+                    ),
+                ]);
+            }
             Message::LogMarkGone(id, number) => {
                 if let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) {
                     doc.log.unmark_copied(number);
@@ -563,8 +577,8 @@ impl App {
                     return self.update(Message::Ask(Answer::Cancel));
                 } else if self.bar != Bar::Closed {
                     self.bar = Bar::Closed;
-                } else {
-                    self.screen = Screen::Document;
+                } else if self.screen != Screen::Document {
+                    return self.back_to_document();
                 }
             }
             Message::Quit => {
@@ -586,7 +600,7 @@ impl App {
                 return self.restore_scroll();
             }
             Message::ShowPreferences => self.screen = Screen::Preferences,
-            Message::Preferences(preferences::Message::Back) => self.screen = Screen::Document,
+            Message::Preferences(preferences::Message::Back) => return self.back_to_document(),
             Message::Preferences(preferences::Message::About) => self.screen = Screen::About,
             Message::Preferences(change) => {
                 self.change_preferences(change);
@@ -625,6 +639,20 @@ impl App {
         self.active = at;
         self.screen = Screen::Document;
         Task::batch([self.restore_scroll(), self.fit_previews()])
+    }
+
+    /// Shows the document again after another screen: its views were not drawn meanwhile, so they come
+    /// back at the top, and are put where they were.
+    fn back_to_document(&mut self) -> Task<Message> {
+        self.screen = Screen::Document;
+        // The offsets are taken now: the views announce themselves at the top as soon as they are drawn,
+        // and that would overwrite them. The scrolling waits for them to exist.
+        let (x, y, _, _) = self.doc().viewport;
+        let preview_y = self.doc().preview.scroll_y();
+        Task::perform(
+            blocking::run(|| std::thread::sleep(std::time::Duration::from_millis(40))),
+            move |()| Message::ScrollBack { x, y, preview_y },
+        )
     }
 
     /// Puts the text and the preview back where this document had them.
