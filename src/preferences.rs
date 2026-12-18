@@ -149,9 +149,15 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
             ],
         ),
         group(
-            Key::EditorAndCompilation,
+            Key::EditorAndLog,
             vec![
                 toggle(config.wrap, Key::WrapLines, Message::Wrap),
+                toggle(config.show_log_on_error, Key::ShowLogOnError, Message::ShowLogOnError),
+            ],
+        ),
+        group(
+            Key::CompilationAndPreprocessors,
+            vec![
                 entry(Key::CompileCommand, input("pdfmom", &config.command, Message::Command).into()),
                 column![
                     entry(
@@ -169,16 +175,10 @@ pub fn view<'a>(config: &'a Config, p: &Palette, error: Option<&'a str>) -> Elem
                 .spacing(4)
                 .into(),
                 toggle(config.compile_on_save, Key::CompileOnSave, Message::CompileOnSave),
-            ],
-        ),
-        group(
-            Key::PreprocessorsAndLog,
-            vec![
                 toggle(config.tbl, Key::Tables, Message::Tables),
                 toggle(config.eqn, Key::Equations, Message::Equations),
                 toggle(config.pic, Key::Diagrams, Message::Diagrams),
                 toggle(config.refer, Key::Bibliography, Message::Bibliography),
-                toggle(config.show_log_on_error, Key::ShowLogOnError, Message::ShowLogOnError),
             ],
         ),
     ]

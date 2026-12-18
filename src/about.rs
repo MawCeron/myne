@@ -61,12 +61,7 @@ pub fn view<'a, M: Clone + 'a>(p: &Palette, back: M, open: fn(&'static str) -> M
         ]
         .spacing(8),
         theme::rule(p),
-        column![
-            text(format!("{} Mauricio Cerón Medina", i18n::t(Key::Developer))).size(12).color(p.dim),
-            text("© 2026 Calmécac.dev · GPL-3.0-or-later").size(12).color(p.dim),
-        ]
-        .spacing(2)
-        .align_x(Center),
+        text("© 2026 Mauricio Cerón Medina · GPL-3.0-or-later").size(12).color(p.dim),
     ]
     .spacing(14)
     .align_x(Center);
