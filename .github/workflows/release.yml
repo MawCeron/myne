@@ -1,0 +1,68 @@
+# Builds the packages for Linux when a version tag is pushed and attaches them to a GitHub release:
+# a .tar.gz, a .deb and an .rpm, each with pdfium inside.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  # pdfium-binaries release and the SHA-256 GitHub gives for its pdfium-linux-x64.tgz
+  PDFIUM_TAG: chromium/8206
+  PDFIUM_SHA256: d9a0530e58ba813240eb699ad47c1c699e4dd6f967941b4a76ca1e9e61f38d89
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The tag matches the version in Cargo.toml
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          test "${GITHUB_REF_NAME}" = "v${version}" || { echo "tag ${GITHUB_REF_NAME} but Cargo.toml says ${version}"; exit 1; }
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+
+      - name: pdfium
+        run: |
+          curl -fsSL "https://github.com/bblanchon/pdfium-binaries/releases/download/${PDFIUM_TAG}/pdfium-linux-x64.tgz" -o pdfium.tgz
+          echo "${PDFIUM_SHA256}  pdfium.tgz" | sha256sum --check
+          mkdir pdfium
+          tar xzf pdfium.tgz -C pdfium
+
+      - name: Rust toolchain
+        run: rustup update stable --no-self-update
+
+      - name: Packaging tools
+        run: cargo install --locked cargo-deb cargo-generate-rpm
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Packages
+        run: |
+          mkdir dist
+          cargo deb --no-build --output dist/
+          cargo generate-rpm --output dist/
+          name="myne-${VERSION}-linux-x86_64"
+          mkdir "dist/${name}"
+          cp target/release/myne pdfium/lib/libpdfium.so LICENSE README.md data/dev.calmecac.Myne.desktop \
+             data/icons/hicolor/scalable/apps/dev.calmecac.Myne.svg "dist/${name}/"
+          cp pdfium/LICENSE "dist/${name}/pdfium-LICENSE"
+          cp -r pdfium/licenses "dist/${name}/pdfium-licenses"
+          tar czf "dist/${name}.tar.gz" -C dist "${name}"
+          rm -r "dist/${name}"
+          (cd dist && sha256sum * > SHA256SUMS)
+          ls -l dist
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flag=""
+          case "${GITHUB_REF_NAME}" in *-*) flag="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" dist/* --title "Myne ${VERSION}" --generate-notes ${flag}

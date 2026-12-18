@@ -1,4 +1,8 @@
 /target
 
+# pdfium for a local build or a release, see docs/development.md
+/lib/
+/pdfium/
+
 # Local project notes, not versioned
 /SPEC.md
