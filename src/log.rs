@@ -108,10 +108,10 @@ impl Log {
         for entry in &self.entries {
             rows = rows.push(match entry {
                 Entry::Header(title) => Element::from(container(text(title.as_str()).size(13)).padding([6, 0])),
-                Entry::Note(severity, message) => line(*severity, message, None, None),
+                Entry::Note(severity, message) => line(&p, *severity, message, None, None),
                 Entry::Diagnostic(d) => {
                     let jump = d.line.filter(|_| self.is_about_the_document(d));
-                    line(d.severity, &d.message, Some(location(d)), jump)
+                    line(&p, d.severity, &d.message, Some(location(d)), jump)
                 }
             });
         }
@@ -164,19 +164,25 @@ fn location(d: &Diagnostic) -> String {
 }
 
 fn line<'a>(
+    p: &Palette,
     severity: Severity,
     message: &'a str,
     location: Option<String>,
     jump: Option<u32>,
 ) -> Element<'a, Message> {
-    let marker = match severity {
-        Severity::Error => text("●").size(12).style(text::danger),
-        Severity::Warning => text("●").size(12).style(text::warning),
-        Severity::Info => text(" ").size(12),
+    // quiet tones, told apart by hue: the notices stay a light grey, the rest take the palette's amber and red
+    let tone = match severity {
+        Severity::Error => p.error,
+        Severity::Warning => p.warning,
+        Severity::Info => p.dim,
     };
-    let mut body = column![text(message).size(13)];
+    let marker = match severity {
+        Severity::Info => text(" ").size(12),
+        _ => text("●").size(12).color(tone),
+    };
+    let mut body = column![text(message).size(13).color(tone)];
     if let Some(location) = location.filter(|l| !l.is_empty()) {
-        body = body.push(text(location).size(11).style(text::secondary));
+        body = body.push(text(location).size(11).color(iced::Color { a: 0.75, ..p.dim }));
     }
     button(row![marker, body].spacing(8))
         .on_press_maybe(jump.map(Message::Jump))
