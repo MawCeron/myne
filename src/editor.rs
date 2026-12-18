@@ -101,7 +101,8 @@ pub fn view<'a>(editor: &'a Editor, p: &Palette, wrap: bool, gutter: bool, keys:
 }
 
 fn rail() -> scrollable::Scrollbar {
-    scrollable::Scrollbar::new().width(SCROLLBAR).scroller_width(SCROLLBAR).margin(0)
+    // a margin so the thumb does not touch the divider and read as part of the preview beside it
+    scrollable::Scrollbar::new().width(SCROLLBAR).scroller_width(SCROLLBAR - 3.0).margin(1)
 }
 
 /// The rail is invisible until the pointer is over the editor.
@@ -111,8 +112,9 @@ fn thin(p: &Palette, status: scrollable::Status) -> scrollable::Style {
         background: None,
         border: border::rounded(0),
         scroller: scrollable::Scroller {
-            background: if shown { p.selection } else { iced::Color::TRANSPARENT }.into(),
-            border: border::rounded(0),
+            // darker than the panels around it in both themes, so it reads as a thumb and not as a panel
+            background: if shown { iced::Color { a: 0.55, ..p.dim } } else { iced::Color::TRANSPARENT }.into(),
+            border: border::rounded(2),
         },
     };
     scrollable::Style {
