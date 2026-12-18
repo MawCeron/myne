@@ -1,0 +1,32 @@
+# Builds Myne and runs its tests on the three systems it is meant for.
+name: CI
+
+on:
+  push:
+    branches: [main, iced]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # one system failing must not hide how the others do
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      # the runners carry rustup; Cargo.toml asks for Rust 1.92 or newer
+      - name: Rust toolchain
+        run: rustup update stable --no-self-update
+      - name: Build
+        run: cargo build --locked
+      - name: Test
+        run: cargo test --locked
